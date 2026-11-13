@@ -23,7 +23,7 @@ La asociación tramita cambios mediante solicitudes; su acceso a los datos no im
 
 La web utilizará [OviAPI](https://github.com/OviApp-UAG/OviAPI) para autenticación centralizada, reglas de negocio y autorización **RBAC + permisos por rancho**. El ámbito de acceso depende del usuario, el rancho y la afiliación. La API gestiona los datos centrales en PostgreSQL y las imágenes en Amazon S3.
 
-La consulta del productor desde computadora es una necesidad documentada; su interfaz concreta todavía debe definirse. AWS es la nube indicada; sigue pendiente el alojamiento concreto del portal y la API.
+La consulta del productor desde computadora es una necesidad documentada; su interfaz concreta todavía debe definirse. El alojamiento del portal sigue pendiente. La API y PostgreSQL compartirán una instancia EC2 de AWS en contenedores separados; la web accederá a la API mediante HTTPS y no directamente a la base de datos.
 
 ## Alcance y decisiones pendientes
 
