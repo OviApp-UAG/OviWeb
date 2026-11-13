@@ -25,30 +25,15 @@ Desktop.ini
 /temp/
 /.cache/
 
-# Python: intérprete, entornos y cachés
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-env/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
+# React, TypeScript y Vite: dependencias y archivos generados
+node_modules/
+/dist/
+/.vite/
+/coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# Cobertura y paquetes generados
-.coverage
-.coverage.*
-htmlcov/
-coverage.xml
-build/
-dist/
-*.egg-info/
-
-# Django: configuración, base y archivos generados en el equipo
-local_settings.py
-db.sqlite3
-db.sqlite3-journal
-db.sqlite3-wal
-db.sqlite3-shm
-/staticfiles/
-/media/
+# Los archivos de dependencias y de bloqueo se conservan en Git.

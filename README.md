@@ -4,9 +4,9 @@ Interfaz web de **OviApp** para la asociación ganadera, dentro del proyecto aca
 
 ## Estado actual
 
-Repositorio en preparación. Actualmente contiene documentación inicial; todavía no incluye un proyecto Django ejecutable, dependencias, pantallas ni pruebas automatizadas.
+Repositorio en preparación. Actualmente contiene documentación inicial; todavía no incluye una aplicación React ejecutable, dependencias, pantallas ni pruebas automatizadas.
 
-**Django** es la tecnología indicada por el usuario. Se prevé comportamiento de **PWA**; los mecanismos de instalación, caché, actualización y operaciones sin conexión siguen por definir.
+El portal está definido con **React + TypeScript + Vite** y consumirá la API REST centralizada en **Python + Django REST Framework** sobre **HTTPS**. Los mecanismos concretos de PWA, caché, actualización y operaciones sin conexión siguen por definir.
 
 ## Responsabilidades previstas
 
@@ -21,9 +21,9 @@ La asociación tramita cambios mediante solicitudes; su acceso a los datos no im
 
 ## Integración prevista
 
-La web utilizará [OviAPI](https://github.com/OviApp-UAG/OviAPI) para compartir reglas de negocio y permisos con la aplicación móvil. El ámbito de acceso depende del usuario, el rancho y la afiliación.
+La web utilizará [OviAPI](https://github.com/OviApp-UAG/OviAPI) para autenticación centralizada, reglas de negocio y autorización **RBAC + permisos por rancho**. El ámbito de acceso depende del usuario, el rancho y la afiliación. La API gestiona los datos centrales en PostgreSQL y las imágenes en Amazon S3.
 
-La consulta del productor desde computadora es una necesidad documentada; su interfaz concreta todavía debe definirse. AWS es la nube indicada, con servicios y alojamiento pendientes de evaluación.
+La consulta del productor desde computadora es una necesidad documentada; su interfaz concreta todavía debe definirse. AWS es la nube indicada; sigue pendiente el alojamiento concreto del portal y la API.
 
 ## Alcance y decisiones pendientes
 
@@ -44,6 +44,6 @@ Trabaja en una rama para cada cambio y presenta un pull request con el requisito
 | Repositorio | Responsabilidad | Tecnología indicada |
 | --- | --- | --- |
 | [OviDocs](https://github.com/OviApp-UAG/OviDocs) | Contexto, requisitos, modelos y decisiones del proyecto | Markdown y fuentes documentales |
-| [OviAPI](https://github.com/OviApp-UAG/OviAPI) | Reglas de negocio, permisos y acceso compartido a los datos | Por definir |
-| [OviWeb](https://github.com/OviApp-UAG/OviWeb) | Interfaz web de la asociación ganadera | Django, con comportamiento de PWA previsto |
-| [OviMobile](https://github.com/OviApp-UAG/OviMobile) | Captura y consulta desde el dispositivo del productor o encargado | Flutter |
+| [OviAPI](https://github.com/OviApp-UAG/OviAPI) | Reglas de negocio, permisos y acceso compartido a los datos | Python + Django REST Framework |
+| [OviWeb](https://github.com/OviApp-UAG/OviWeb) | Interfaz web de la asociación ganadera | React + TypeScript + Vite |
+| [OviMobile](https://github.com/OviApp-UAG/OviMobile) | Captura y consulta desde el dispositivo del productor o encargado | Flutter + Dart; SQLite local |
