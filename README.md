@@ -1,49 +1,67 @@
 # OviWeb
 
-Interfaz web de **OviApp** para la asociación ganadera, dentro del proyecto académico de la UAG para gestionar información de ranchos ovinos.
+Portal de asociación de OviApp. Base inicial con **React 19, TypeScript 7 y Vite 8**, generada con la plantilla oficial react-ts.
 
-## Estado actual
+## Qué incluye
 
-Repositorio en preparación. Actualmente contiene documentación inicial; todavía no incluye una aplicación React ejecutable, dependencias, pantallas ni pruebas automatizadas.
+- Pantalla de bienvenida en español, adaptable a móvil y escritorio.
+- TypeScript estricto y revisión estática con Oxlint, incluidos por la plantilla.
+- Configuración pública de API y proxy de desarrollo hacia OviAPI.
+- Dependencias fijadas en package-lock.json para instalación reproducible.
 
-El portal está definido con **React + TypeScript + Vite** y consumirá la API REST centralizada en **Python + Django REST Framework** sobre **HTTPS**. Los mecanismos concretos de PWA, caché, actualización y operaciones sin conexión siguen por definir.
+Autenticación, módulos del negocio y PWA/offline todavía no están implementados. El alcance offline futuro será de consulta de datos descargados, conforme al SRS.
 
-## Responsabilidades previstas
+## Instalar y ejecutar
 
-- Consultar la información de los ranchos afiliados a la asociación dentro de su ámbito autorizado.
-- Facilitar la consulta de animales, genealogía y eventos incluidos en el alcance.
-- Presentar las solicitudes de corrección de nacimientos y su evidencia.
-- Apoyar la validación de correcciones de muerte conforme al protocolo que se defina.
-- Mostrar indicadores y reportes con población, periodo y datos faltantes identificados.
-- Ofrecer navegación y formularios comprensibles para los usuarios de la asociación.
+Necesitas Node.js 22.12 o posterior; el proyecto se verificó con Node 24.12 y npm 11. Desde la raíz del repositorio:
 
-La asociación tramita cambios mediante solicitudes; su acceso a los datos no implica autorización para editarlos libremente.
+```powershell
+npm ci
+Copy-Item .env.example .env
+npm run dev
+```
 
-## Integración prevista
+Si ya tienes .env, conserva tus valores en lugar de sobrescribirlo. Abre http://127.0.0.1:5173. El servidor queda limitado al equipo local y utiliza ese puerto fijo para coincidir con la configuración de OviAPI.
 
-La web utilizará [OviAPI](https://github.com/OviApp-UAG/OviAPI) para autenticación centralizada, reglas de negocio y autorización **RBAC + permisos por rancho**. El ámbito de acceso depende del usuario, el rancho y la afiliación. La API gestiona los datos centrales en PostgreSQL y las imágenes en Amazon S3.
+## Configurar la API
 
-La consulta del productor desde computadora es una necesidad documentada; su interfaz concreta todavía debe definirse. El alojamiento del portal sigue pendiente. La API y PostgreSQL compartirán una instancia EC2 de AWS en contenedores separados; la web accederá a la API mediante HTTPS y no directamente a la base de datos.
+| Variable | Valor local | Uso |
+|---|---|---|
+| VITE_API_BASE_URL | /api | Base pública disponible mediante src/config.ts |
+| VITE_API_PROXY_TARGET | http://127.0.0.1:8000 | Destino del proxy /api del servidor de desarrollo |
 
-## Alcance y decisiones pendientes
+El proxy evita configurar direcciones diferentes en cada llamada durante el desarrollo. Por ejemplo, con [OviAPI](https://github.com/OviApp-UAG/OviAPI) iniciado, http://127.0.0.1:5173/api/health/ devuelve el estado de la API. La pantalla de bienvenida no hace llamadas automáticamente y funciona sin backend.
 
-La demostración académica contempla nacimientos, fórmulas de dietas, estados de las borregas y KPIs. Aún falta distribuir los escenarios entre web y móvil y cerrar las funciones comprometidas.
+Los valores VITE_* son públicos y pueden quedar incorporados al JavaScript del navegador: no coloques contraseñas, tokens privados ni claves de AWS en ellos. Reinicia Vite tras cambiar .env. Referencia: [variables de entorno de Vite](https://vite.dev/guide/env-and-mode).
 
-Antes de implementar deben concretarse los permisos por operación, los flujos de solicitudes, los indicadores, los navegadores objetivo y el alcance offline de la web.
+El proxy solo existe durante desarrollo. Al publicar, configura una URL HTTPS para la API o una ruta /api en el servidor; el alojamiento de producción no está preparado en este scaffold.
 
-Consulta la guía y los requerimientos en [OviDocs](https://github.com/OviApp-UAG/OviDocs), que conserva las definiciones y preguntas del proyecto.
+## Comprobaciones y build
 
-## Desarrollo y colaboración
+```powershell
+npm run lint
+npm run build
+npm run preview
+```
 
-Las instrucciones de instalación, configuración y ejecución se incorporarán cuando exista una implementación y se definan sus dependencias.
+lint revisa el código y build comprueba TypeScript y genera dist. preview permite revisar el build localmente; no sustituye un servidor de producción. La base no incorpora todavía una suite de pruebas de negocio.
 
-Trabaja en una rama para cada cambio y presenta un pull request con el requisito relacionado, el propósito y la validación realizada. En la demostración se utilizarán datos de prueba.
+## Estructura
 
-## Repositorios del proyecto
+```text
+src/App.tsx         Pantalla inicial
+src/App.css         Estilos de la pantalla
+src/index.css       Estilos generales
+src/config.ts       Dirección pública de la API
+src/main.tsx        Entrada de React
+public/favicon.svg  Icono inicial
+vite.config.ts      React, servidor y proxy de desarrollo
+.env.example        Plantilla de configuración pública
+package-lock.json   Versiones resueltas; conservar en Git
+```
 
-| Repositorio | Responsabilidad | Tecnología indicada |
-| --- | --- | --- |
-| [OviDocs](https://github.com/OviApp-UAG/OviDocs) | Contexto, requisitos, modelos y decisiones del proyecto | Markdown y fuentes documentales |
-| [OviAPI](https://github.com/OviApp-UAG/OviAPI) | Reglas de negocio, permisos y acceso compartido a los datos | Python + Django REST Framework |
-| [OviWeb](https://github.com/OviApp-UAG/OviWeb) | Interfaz web de la asociación ganadera | React + TypeScript + Vite |
-| [OviMobile](https://github.com/OviApp-UAG/OviMobile) | Captura y consulta desde el dispositivo del productor o encargado | Flutter + Dart; SQLite local |
+## Colaboración
+
+Los requisitos vigentes están en el [SRS de OviDocs](https://github.com/OviApp-UAG/OviDocs/blob/main/requerimientos/REQUERIMIENTOS.md). [OviMobile](https://github.com/OviApp-UAG/OviMobile) comparte los contratos de OviAPI; el portal no accede directamente a PostgreSQL o S3.
+
+Trabaja en una rama por cambio, instala con npm ci y abre un PR hacia testing conforme al flujo del equipo. node_modules, dist y .env permanecen locales. Para modificar dependencias utiliza npm install y conserva package.json y package-lock.json juntos.
