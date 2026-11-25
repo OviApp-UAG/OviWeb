@@ -1,0 +1,297 @@
+.requestBack {
+  font-size: .875rem;
+}
+
+.requestPageHeading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .75rem;
+  margin-block: .9rem 1.5rem;
+}
+
+.requestPageHeading h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, 2.3vw, 2rem);
+  letter-spacing: -.025em;
+  line-height: 1.15;
+}
+
+.requestPageHeading p {
+  margin-top: .35rem;
+  color: var(--muted);
+}
+
+.requestPageHeading .requestPageSubject {
+  color: var(--text);
+  font-size: 1.2rem;
+  font-weight: 650;
+}
+
+.requestStatus {
+  padding: .3rem .8rem;
+  border-radius: 3px;
+  background: #e6ece3;
+  color: var(--green);
+  font-size: .8125rem;
+  font-weight: 650;
+}
+
+.requestStatus[data-status="Rechazada"] {
+  background: #f7e9e6;
+  color: #813a32;
+}
+
+.requestStatus[data-status="Cancelada"] {
+  background: #e9ebe7;
+  color: var(--muted);
+}
+
+.requestOverview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .9rem;
+  margin: 0 0 1.35rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--border);
+  font-size: .875rem;
+}
+
+.requestOverview dt,
+.requestContext dt {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.requestOverview dd,
+.requestContext dd {
+  margin: .25rem 0 0;
+  overflow-wrap: break-word;
+}
+
+.requestDetailGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+@container (min-width: 48rem) {
+  .requestDetailGrid {
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  }
+}
+
+.requestDetailColumn {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.requestCard {
+  padding: clamp(.85rem, 2vw, 1.25rem);
+  font-size: .875rem;
+  overflow-wrap: break-word;
+}
+
+.requestCard > p,
+.requestEvidenceRow,
+.requestComparisonScroll {
+  margin-top: .75rem;
+}
+
+.requestComparisonScroll {
+  overflow-x: auto;
+}
+
+.requestDiff {
+  width: 100%;
+  min-width: 24rem;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.requestDiff th,
+.requestDiff td {
+  padding: .65rem .55rem;
+}
+
+.requestDiff thead {
+  background: var(--background);
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.requestDiff tbody span {
+  display: block;
+  padding: .4rem .55rem;
+  border-radius: 3px;
+  background: #f4eee0;
+  color: #735414;
+}
+
+.requestDiff tbody td:last-child span {
+  background: #e6ece3;
+  color: var(--green);
+  font-weight: 650;
+}
+
+.requestMuted {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.requestOriginalNote {
+  padding-top: .75rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.requestEvidenceRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .5rem 1rem;
+}
+
+.requestContext {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: baseline;
+  gap: .55rem;
+  margin-block: .8rem;
+}
+
+.requestContext dd {
+  margin: 0;
+}
+
+.requestTimeline {
+  margin: .5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.requestTimeline li {
+  padding-block: .7rem;
+}
+
+.requestTimeline li + li {
+  border-top: 1px solid var(--border);
+}
+
+.requestTimeline li:last-child {
+  padding-bottom: 0;
+}
+
+.requestTimeline time {
+  color: var(--muted);
+  font-size: .75rem;
+}
+
+.requestTimelineOverdue {
+  color: #735414;
+}
+
+.requestDecision {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem 1rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  font-size: .875rem;
+}
+
+.requestDecision p {
+  color: var(--muted);
+}
+
+.requestDecisionButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.requestDialog {
+  width: min(35rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.requestDialog::backdrop {
+  background: rgb(24 38 30 / 50%);
+}
+
+.requestDialog h2 {
+  margin: 0 0 .8rem;
+  font-size: 1.35rem;
+}
+
+.requestDialog p + form {
+  margin-top: 1rem;
+}
+
+.requestResolution,
+.requestResolution label {
+  display: grid;
+  gap: .45rem;
+}
+
+.requestResolution {
+  gap: .75rem;
+  font-size: .875rem;
+}
+
+.requestResolution textarea,
+.requestDialog .requestResolution select {
+  width: 100%;
+  padding: .5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.requestResolution textarea {
+  resize: vertical;
+}
+
+.requestPrimary,
+.requestSecondary {
+  justify-self: start;
+  min-height: 2.5rem;
+  padding: .45rem .8rem;
+  border: 1px solid var(--green);
+  border-radius: 4px;
+  background: var(--green);
+  color: #fff;
+  font-weight: 650;
+}
+
+.requestSecondary {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--green);
+}
+
+.requestPrimary:disabled {
+  background: var(--background);
+  color: var(--muted);
+}
+
+@container (max-width: 42rem) {
+  .requestOverview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

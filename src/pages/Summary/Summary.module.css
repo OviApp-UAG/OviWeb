@@ -1,0 +1,20 @@
+.periodFilter {
+  display: grid;
+  gap: .35rem;
+  min-width: 12rem;
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.summaryGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(1rem, 1.8vw, 1.5rem);
+}
+
+@container (min-width: 70rem) {
+  .summaryGrid {
+    grid-template-columns: minmax(0, 1fr) clamp(16rem, 23%, 19rem);
+  }
+}

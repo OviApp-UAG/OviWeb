@@ -1,0 +1,143 @@
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  overflow: auto;
+  border-left: 6px solid var(--green);
+  border-right: 1px solid #d7ddd4;
+  background: var(--surface);
+}
+
+.sidebarBrand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .9rem 1rem 1.25rem;
+  border-bottom: 1px solid #ebeee8;
+}
+
+.sidebarBrand img {
+  display: block;
+  border-radius: 50%;
+}
+
+.sidebarContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.sidebarNav {
+  padding: .55rem 1.75rem .75rem 1rem;
+}
+
+.sidebarNav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebarNav ul {
+  display: grid;
+  gap: .55rem;
+}
+
+.sidebarItem {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: 100%;
+  min-height: 1.875rem;
+  padding: .25rem .45rem;
+  border: 0;
+  background: #e1e5dd;
+  color: #414a42;
+  font-size: .8125rem;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: none;
+}
+
+.sidebarItem[aria-current] {
+  background: #dce5d9;
+  color: #304d3d;
+  font-weight: 650;
+}
+
+.sidebarItem svg,
+.menuToggle svg {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  color: var(--green);
+}
+
+.sidebarFooter {
+  margin-top: 1rem;
+  padding: .25rem .35rem .5rem;
+  border: 2px solid var(--green);
+  border-left: 0;
+  border-bottom: 0;
+  background: var(--background);
+}
+
+.sidebarFooter .sidebarItem {
+  background: transparent;
+}
+
+.sidebarFooter .sidebarProfile {
+  margin-top: .3rem;
+  padding-block: .7rem .3rem;
+  border-top: 1px solid #cbd3c8;
+}
+
+.menuToggle {
+  display: none;
+}
+
+@media (max-width: 46rem) {
+  .sidebar {
+    position: static;
+    height: auto;
+  }
+
+  .sidebarBrand {
+    padding: .65rem 1rem;
+  }
+
+  .sidebarBrand img {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .menuToggle {
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface);
+  }
+
+  .sidebarContent:not(.sidebarContentOpen) {
+    display: none;
+  }
+
+  .sidebarNav {
+    padding-right: 1rem;
+  }
+
+  .sidebarItem {
+    min-height: 2.75rem;
+  }
+
+  .sidebarFooter {
+    margin-top: 0;
+    padding-inline: 1rem;
+    border-right: 0;
+  }
+}

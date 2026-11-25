@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import type { PendingRequest, SummaryData } from './types'
+import { RequestListTable } from '../RequestListTable/RequestListTable'
+import tableStyles from '../RequestListTable/RequestListTable.module.css'
+import ui from '../ui/ui.module.css'
+import { optionsFor } from '../../features/association/requests'
+import type { SummaryData } from '../../features/association/types'
+import styles from './PendingRequests.module.css'
 
-const locale = 'es-MX'
-const numberFormat = new Intl.NumberFormat(locale)
-const dateFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' })
+const numberFormat = new Intl.NumberFormat('es-MX')
 const requestsPerPage = 5
 
 type Assignment = 'all' | 'mine' | 'unassigned'
@@ -14,52 +17,11 @@ const assignments: readonly { value: Assignment; label: string }[] = [
   { value: 'unassigned', label: 'Sin asignar' },
 ]
 
-function optionsFor(items: readonly PendingRequest[], select: (item: PendingRequest) => { id: string; name: string } | undefined) {
-  const options = new Map<string, string>()
-  for (const item of items) {
-    const option = select(item)
-    if (option) options.set(option.id, option.name)
-  }
-  return [...options].sort(([, first], [, second]) => first.localeCompare(second, locale))
-}
-
 function availableValue(value: string, options: readonly (readonly [string, string])[]) {
   return options.some(([id]) => id === value) ? value : ''
 }
 
-function RequestRow({ request, onReview }: { request: PendingRequest; onReview?: (id: string) => void }) {
-  const attention = request.firstAttendedAt ? 'En revisión' : request.responsible ? 'Asignada' : 'Sin asignar'
-  const reviewLabel = `Revisar ${request.title}, ${request.reference}`
-
-  return (
-    <tr>
-      <th scope="row">{request.title}<small>{request.reference}</small></th>
-      <td>{request.ranch.name}</td>
-      <td>{request.type.name}</td>
-      <td><time dateTime={request.receivedAt}>{dateFormat.format(new Date(request.receivedAt))}</time></td>
-      <td>{request.responsible?.name ?? 'Sin asignar'}</td>
-      <td>
-        {request.firstAttentionOverdue ? (
-          <>
-            <span className="attention-badge attention-badge--overdue">Primera atención vencida</span>
-            <small>{attention}</small>
-          </>
-        ) : request.responsible ? (
-          attention
-        ) : (
-          <span className="attention-badge attention-badge--unassigned">{attention}</span>
-        )}
-      </td>
-      <td>
-        {onReview ? (
-          <button className="text-action" type="button" aria-label={reviewLabel} onClick={() => onReview(request.id)}>Revisar</button>
-        ) : request.href ? <a href={request.href} aria-label={reviewLabel}>Revisar</a> : '—'}
-      </td>
-    </tr>
-  )
-}
-
-export function RequestsTable({ data, onReview }: { data?: SummaryData; onReview?: (id: string) => void }) {
+export function PendingRequests({ data, onReview }: { data?: SummaryData; onReview?: (id: string) => void }) {
   const [assignment, setAssignment] = useState<Assignment>('all')
   const [type, setType] = useState('')
   const [ranch, setRanch] = useState('')
@@ -100,11 +62,11 @@ export function RequestsTable({ data, onReview }: { data?: SummaryData; onReview
   const emptyHint = requests.length ? 'Cambia los filtros para ver otras solicitudes.' : 'Este periodo no tiene solicitudes pendientes.'
 
   return (
-    <section className="panel requests" id="solicitudes" tabIndex={-1} aria-labelledby="requests-title">
-      <header className="requests-header">
+    <section className={ui.panel} id="solicitudes" tabIndex={-1} aria-labelledby="requests-title">
+      <header className={styles.header}>
         <h2 id="requests-title">Solicitudes por atender</h2>
         <p>Estado del trámite: Pendiente{data && ` · ${numberFormat.format(requests.length)} ${requests.length === 1 ? 'solicitud' : 'solicitudes'}`}</p>
-        <div className="request-filters" role="group" aria-label="Filtros de solicitudes">
+        <div className={styles.filters} role="group" aria-label="Filtros de solicitudes">
           {filters.map(({ label, value, update, options }) => (
             <select
               key={label}
@@ -121,7 +83,7 @@ export function RequestsTable({ data, onReview }: { data?: SummaryData; onReview
             </select>
           ))}
         </div>
-        <div className="assignment-filters" role="group" aria-label="Asignación">
+        <div className={ui.tabs} role="group" aria-label="Asignación">
           {assignments.map(({ value, label }) => (
             <button
               key={value}
@@ -140,36 +102,15 @@ export function RequestsTable({ data, onReview }: { data?: SummaryData; onReview
         </div>
       </header>
 
-      <div className="request-table-scroll" role="region" aria-label="Tabla de solicitudes pendientes" tabIndex={0}>
-        <table className="request-table">
-          <thead>
-            <tr>
-              <th scope="col">Solicitud</th>
-              <th scope="col">Rancho</th>
-              <th scope="col">Tipo</th>
-              <th scope="col">Recibida</th>
-              <th scope="col">Responsable</th>
-              <th scope="col">Estado de atención</th>
-              <th scope="col">Acción</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleRequests.map((request) => <RequestRow key={request.id} request={request} onReview={onReview} />)}
-            {visibleRequests.length === 0 && (
-              <tr><td className="requests-empty" colSpan={7}>
-                <div>
-                  <strong>{data ? 'No hay solicitudes por mostrar' : 'Solicitudes no disponibles'}</strong>
-                  <span>{data ? emptyHint : 'Aquí aparecerán las solicitudes pendientes de la asociación.'}</span>
-                </div>
-              </td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <RequestListTable
+        requests={visibleRequests} onReview={onReview}
+        emptyTitle={data ? 'No hay solicitudes por mostrar' : 'Solicitudes no disponibles'}
+        emptyHint={data ? emptyHint : 'Aquí aparecerán las solicitudes pendientes de la asociación.'}
+      />
 
-      <footer className="requests-footer">
+      <footer className={tableStyles.footer}>
         <p aria-live="polite">{data && `Mostrando ${numberFormat.format(visibleRequests.length)} de ${numberFormat.format(filtered.length)} ${filtered.length === 1 ? 'solicitud' : 'solicitudes'}`}</p>
-        <div className="pagination" role="group" aria-label="Paginación de solicitudes">
+        <div className={tableStyles.pagination} role="group" aria-label="Paginación de solicitudes">
           <button type="button" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Anterior</button>
           <span aria-live="polite">{filtered.length > 0 ? `${numberFormat.format(currentPage)} de ${numberFormat.format(totalPages)}` : '—'}</span>
           <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>Siguiente</button>

@@ -1,0 +1,82 @@
+.filters {
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  margin-block: 1rem;
+  display: grid;
+  gap: .55rem;
+}
+
+.statusFilters {
+  border-bottom: 1px solid var(--border);
+}
+
+.statusFilters button[aria-pressed] {
+  min-width: 8.5rem;
+  padding-inline: .75rem;
+}
+
+.filters input {
+  width: 100%;
+  min-width: 0;
+  padding: .45rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: .8125rem;
+}
+
+.requestActiveFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  font-size: .8125rem;
+}
+
+.requestFilterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .3rem .6rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #e6ece3;
+  color: var(--green);
+}
+
+.requestResultCount {
+  margin-block: 1.25rem .75rem;
+  font-weight: 650;
+}
+
+.pagePagination select {
+  width: auto;
+}
+
+.requestAttentionNote {
+  color: var(--muted);
+  font-size: .8125rem;
+  margin-top: 1rem;
+}
+
+@container (max-width: 42rem) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pageFooter,
+  .pagePagination {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 46rem) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .statusFilters button[aria-pressed] {
+    min-width: 0;
+  }
+}

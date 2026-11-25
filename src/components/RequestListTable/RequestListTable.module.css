@@ -1,0 +1,188 @@
+.scroll {
+  overflow-x: auto;
+  container-type: inline-size;
+}
+
+.table {
+  width: 100%;
+  min-width: 52rem;
+  border-collapse: collapse;
+  font-size: .8125rem;
+  line-height: 1.35;
+}
+
+.table th,
+.table td {
+  padding: .75rem .5rem;
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: break-word;
+}
+
+.table tr > :first-child {
+  padding-left: .875rem;
+}
+
+.table tr > :last-child {
+  padding-right: .875rem;
+}
+
+.table thead {
+  background: var(--background);
+  color: #505b51;
+}
+
+.table thead th {
+  padding-block: .45rem;
+  font-size: .75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.table thead th:first-child {
+  width: 25%;
+}
+
+.table thead th:nth-child(6) {
+  width: 12.5rem;
+}
+
+.table .date,
+.table .action {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.date {
+  font-variant-numeric: tabular-nums;
+}
+
+.table tbody tr {
+  border-bottom: 1px solid var(--border);
+}
+
+.table tbody tr:nth-child(even) {
+  background: #f7f8f5;
+}
+
+.table tbody th {
+  font-weight: 600;
+}
+
+.table small {
+  display: block;
+  margin-top: .2rem;
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 400;
+}
+
+.attentionBadge {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: .35rem;
+  padding: .2rem .5rem;
+  border: 1px solid var(--badge-border);
+  border-radius: 6px;
+  background: var(--badge-background);
+  color: var(--badge-text);
+  font-size: .75rem;
+  font-weight: 650;
+}
+
+.attentionBadgeOverdue {
+  --badge-background: #fff6df;
+  --badge-border: #ead5a0;
+  --badge-text: #735414;
+}
+
+.attentionBadgeReviewing {
+  --badge-background: #edf5ee;
+  --badge-border: #cddfd0;
+  --badge-text: #355b43;
+}
+
+.attentionBadgeAssigned {
+  --badge-background: #edf3fa;
+  --badge-border: #d1dfed;
+  --badge-text: #355572;
+}
+
+.attentionBadgeUnassigned {
+  --badge-background: #f3f4f1;
+  --badge-border: #dde1da;
+  --badge-text: #525e54;
+}
+
+.table .empty {
+  height: 17rem;
+  padding: 0;
+  vertical-align: middle;
+}
+
+.empty div {
+  position: sticky;
+  left: 0;
+  display: grid;
+  gap: .35rem;
+  width: min(100%, 100cqi);
+  padding: 1rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.empty strong {
+  color: var(--text);
+  font-size: .9375rem;
+}
+
+.footer,
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  font-size: .8125rem;
+}
+
+.footer {
+  min-height: 3.4rem;
+  padding: .5rem .875rem;
+}
+
+.footer p {
+  color: var(--muted);
+}
+
+.pagination button {
+  min-height: 2.25rem;
+  padding: .25rem .2rem;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font-size: .8125rem;
+  font-weight: 650;
+}
+
+.pagination button:disabled {
+  color: var(--muted);
+}
+
+.pagination span {
+  min-width: 2.5rem;
+  text-align: center;
+}
+
+@media (max-width: 46rem) {
+  .table .empty {
+    height: 10rem;
+  }
+
+  .footer {
+    flex-wrap: wrap;
+  }
+
+  .pagination {
+    margin-left: auto;
+  }
+}

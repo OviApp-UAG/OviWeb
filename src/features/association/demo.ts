@@ -3,7 +3,7 @@ import type { PendingRequest, RecentActivity, SummaryData } from './types'
 
 export const demoUser = { id: 'ana', name: 'Ana Robles' }
 const reviewer = { id: 'diego', name: 'Diego Vargas' }
-const storageKey = 'oviweb.summary-demo.v1'
+export const demoReviewers = [demoUser, reviewer]
 
 const ranches = [
   { id: 'encinos', name: 'Los Encinos' },
@@ -18,7 +18,10 @@ const types = {
   tag: { id: 'tag', name: 'Rectificación de arete', pluralName: 'Rectificaciones de arete' },
 }
 
-export type DemoAction = 'claim' | 'attend' | 'approve' | 'reject'
+export type DemoAction =
+  | { type: 'assign'; reviewerId: string }
+  | { type: 'attend' }
+  | { type: 'approve' | 'reject'; reason: string }
 
 export type DemoRequest = PendingRequest & {
   period: string
@@ -26,7 +29,9 @@ export type DemoRequest = PendingRequest & {
   original: string
   proposed: string
   evidence: string
-  resolution?: { result: 'Aprobada' | 'Rechazada'; reason: string }
+  record?: { field: string; animal: string; mother: string; birthDate: string; reason: string }
+  assignedAt?: string
+  resolution?: { result: 'Aprobada' | 'Rechazada' | 'Cancelada'; reason: string; occurredAt: string; by: string }
 }
 
 type DemoState = {
@@ -71,41 +76,39 @@ export function createDemo(now = new Date()): DemoState {
         firstAttentionOverdue: age >= 7 && !firstAttendedAt, firstAttendedAt,
         submittedBy: ['Mariana Ríos', 'Bruno Salas', 'Elena Soto', 'Raúl Luna'][ranch],
         original, proposed, evidence,
+        record: index === 0 ? {
+          field: 'Peso al nacimiento', animal: 'PEL-0268', mother: 'PEL-0047',
+          birthDate: daysBefore(cutoff, 28),
+          reason: 'Se transcribió incorrectamente el peso de la libreta de nacimiento. Se adjunta el registro utilizado durante la captura.',
+        } : undefined,
       }
     })
 
   const requests = [...makeRequests(now, period, seed.length), ...makeRequests(previousCutoff, previousPeriod, 4)]
+  const closedExamples: NonNullable<DemoRequest['resolution']>[] = [
+    { result: 'Aprobada', reason: 'El registro coincide con la evidencia aportada.', occurredAt: daysBefore(now, 3), by: demoUser.name },
+    { result: 'Rechazada', reason: 'El arete propuesto no coincide con la lectura documentada.', occurredAt: daysBefore(now, 2), by: reviewer.name },
+    { result: 'Cancelada', reason: 'La persona solicitante retiró el trámite.', occurredAt: daysBefore(now, 1), by: requests[4].submittedBy },
+  ]
+  const closedRequests = [requests[0], requests[2], requests[4]].map((request, index) => {
+    const resolution = closedExamples[index]
+    const reference = `SOL-${period.replace('-', '')}-${seed.length + index + 1}`
+    return {
+      ...request, id: reference, reference, resolution, firstAttentionOverdue: false,
+      responsible: [demoUser, reviewer, undefined][index],
+      firstAttendedAt: index === 2 ? undefined : resolution.occurredAt,
+    }
+  })
   return {
     period,
     ranchCounts: { [period]: 12, [previousPeriod]: 10 },
-    requests,
+    requests: [...requests, ...closedRequests],
     activity: [
       { id: 'affiliation', occurredAt: now.toISOString(), description: 'Afiliación activada', context: 'Rancho Las Palmas' },
       { id: 'attention', occurredAt: daysBefore(now, 2), description: 'Primera atención registrada', context: 'Rancho Las Palmas', requestId: requests[3].id },
       { id: 'received', occurredAt: requests[7].receivedAt, description: 'Solicitud de corrección recibida', context: 'Rancho Las Palmas', requestId: requests[7].id },
       { id: 'past-affiliation', occurredAt: previousCutoff.toISOString(), description: 'Expediente de afiliación actualizado', context: 'Rancho La Loma' },
     ],
-  }
-}
-
-export function loadDemo() {
-  try {
-    const saved = localStorage.getItem(storageKey)
-    if (saved) {
-      const data = JSON.parse(saved) as DemoState
-      if (data.period === getSummaryPeriod() && Array.isArray(data.requests) && Array.isArray(data.activity) && data.ranchCounts) return data
-    }
-  } catch {
-    // The demo also runs with in-memory state when browser storage is unavailable.
-  }
-  return createDemo()
-}
-
-export function saveDemo(state: DemoState) {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(state))
-  } catch {
-    // Keep the current session usable if the browser cannot persist the demo.
   }
 }
 
@@ -120,7 +123,7 @@ export function toSummaryData(state: DemoState): Record<string, SummaryData> {
   ]))
 }
 
-export function applyDemoAction(state: DemoState, id: string, action: DemoAction, reason = '', now = new Date()): DemoState {
+export function applyDemoAction(state: DemoState, id: string, action: DemoAction, now = new Date()): DemoState {
   const request = state.requests.find((item) => item.id === id)
   if (!request || request.resolution) return state
 
@@ -128,12 +131,14 @@ export function applyDemoAction(state: DemoState, id: string, action: DemoAction
   let updated: DemoRequest
   let description: string
 
-  switch (action) {
-    case 'claim':
-      if (request.responsible) return state
-      updated = { ...request, responsible: demoUser }
-      description = 'Solicitud asignada a Ana Robles'
+  switch (action.type) {
+    case 'assign': {
+      const responsible = demoReviewers.find(({ id }) => id === action.reviewerId)
+      if (request.responsible || !responsible) return state
+      updated = { ...request, responsible, assignedAt: occurredAt }
+      description = `Solicitud asignada a ${responsible.name}`
       break
+    }
     case 'attend':
       if (request.responsible?.id !== demoUser.id || request.firstAttendedAt) return state
       updated = { ...request, firstAttendedAt: occurredAt, firstAttentionOverdue: false }
@@ -141,10 +146,10 @@ export function applyDemoAction(state: DemoState, id: string, action: DemoAction
       break
     case 'approve':
     case 'reject': {
-      const note = reason.trim()
+      const note = action.reason.trim()
       if (request.responsible?.id !== demoUser.id || !request.firstAttendedAt || !note) return state
-      const result = action === 'approve' ? 'Aprobada' : 'Rechazada'
-      updated = { ...request, resolution: { result, reason: note } }
+      const result = action.type === 'approve' ? 'Aprobada' : 'Rechazada'
+      updated = { ...request, resolution: { result, reason: note, occurredAt, by: demoUser.name } }
       description = `Solicitud ${result.toLowerCase()}`
       break
     }
@@ -153,6 +158,6 @@ export function applyDemoAction(state: DemoState, id: string, action: DemoAction
   return {
     ...state,
     requests: state.requests.map((item) => item.id === id ? updated : item),
-    activity: [{ id: `${id}-${action}`, occurredAt, description, context: updated.ranch.name, requestId: id }, ...state.activity],
+    activity: [{ id: `${id}-${action.type}`, occurredAt, description, context: updated.ranch.name, requestId: id }, ...state.activity],
   }
 }
