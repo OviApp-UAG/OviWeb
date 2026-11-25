@@ -1,0 +1,31 @@
+.details {
+  padding: 1rem;
+  font-size: .875rem;
+}
+
+.details h3 {
+  margin: .75rem 0 .25rem;
+  font-size: .875rem;
+}
+
+.details ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.metadata {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .75rem;
+  margin: .8rem 0;
+}
+
+.metadata dt {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.metadata dd {
+  margin: .15rem 0 0;
+  font-weight: 600;
+}

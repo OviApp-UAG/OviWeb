@@ -1,0 +1,40 @@
+.card {
+  padding: 1rem;
+  font-size: .875rem;
+}
+
+.metadata {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .75rem;
+  margin: .8rem 0;
+}
+
+.metadata dt,
+.followUps p {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.metadata dd {
+  margin: .15rem 0 0;
+  font-weight: 600;
+}
+
+.deadline {
+  padding: .7rem .85rem;
+  border-radius: 4px;
+  background: #fff3d9;
+  color: #735414;
+}
+
+.followUps {
+  margin: .65rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.followUps li {
+  padding: .5rem 0;
+  border-bottom: 1px solid var(--border);
+}

@@ -53,6 +53,9 @@ src/app/                   Navegación y estructura general del portal
 src/pages/Summary/         Pantalla Resumen
 src/pages/Requests/        Lista de solicitudes
 src/pages/RequestDetail/   Detalle de una solicitud
+src/pages/AffiliatedRanches/      Directorio y expediente institucional
+src/pages/AffiliationApplications/ Incorporaciones
+src/pages/AffiliationWithdrawals/  Bajas de afiliación
 src/components/            Componentes y estilos de interfaz compartidos
 src/features/association/  Datos de demo, tipos y funciones del dominio
 src/styles/global.css      Variables de tema y estilos base
