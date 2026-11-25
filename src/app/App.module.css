@@ -1,0 +1,28 @@
+.portal {
+  display: grid;
+  grid-template-columns: clamp(11.25rem, 17vw, 14.25rem) minmax(0, 1fr);
+  min-height: 100svh;
+}
+
+.portalView:not([hidden]) {
+  display: contents;
+}
+
+.skipLink {
+  position: absolute;
+  z-index: 2;
+  inset: 0 auto auto 1rem;
+  padding: .65rem 1rem;
+  transform: translateY(-150%);
+  background: var(--surface);
+}
+
+.skipLink:focus {
+  transform: translateY(0);
+}
+
+@media (max-width: 46rem) {
+  .portal {
+    display: block;
+  }
+}

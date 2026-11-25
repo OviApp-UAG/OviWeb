@@ -1,0 +1,53 @@
+.activity {
+  padding: 1rem;
+}
+
+.activityList {
+  margin: .8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activityList li {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: .15rem;
+  padding: .75rem 0 .75rem 1rem;
+  border-top: 1px solid var(--border);
+  font-size: .8125rem;
+}
+
+.activityList li::before {
+  position: absolute;
+  top: 1.05rem;
+  left: 0;
+  width: .3rem;
+  height: .3rem;
+  border-radius: 50%;
+  background: var(--green);
+  content: '';
+}
+
+.activityList li:last-child {
+  padding-bottom: 0;
+}
+
+.activityList strong {
+  font-weight: 600;
+}
+
+.activityList time,
+.activityList span {
+  color: var(--muted);
+  font-size: .75rem;
+}
+
+.activityEmpty {
+  margin-top: .8rem;
+  padding: 1.8rem .25rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: .8125rem;
+  text-align: center;
+}

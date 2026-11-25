@@ -49,16 +49,19 @@ lint revisa el código y build comprueba TypeScript y genera dist. preview permi
 ## Estructura
 
 ```text
-src/App.tsx         Pantalla inicial
-src/App.css         Estilos de la pantalla
-src/index.css       Estilos generales
-src/config.ts       Dirección pública de la API
-src/main.tsx        Entrada de React
-public/favicon.svg  Icono inicial
-vite.config.ts      React, servidor y proxy de desarrollo
-.env.example        Plantilla de configuración pública
-package-lock.json   Versiones resueltas; conservar en Git
+src/app/                   Navegación y estructura general del portal
+src/pages/Summary/         Pantalla Resumen
+src/pages/Requests/        Lista de solicitudes
+src/pages/RequestDetail/   Detalle de una solicitud
+src/components/            Componentes y estilos de interfaz compartidos
+src/features/association/  Datos de demo, tipos y funciones del dominio
+src/styles/global.css      Variables de tema y estilos base
+src/assets/                Recursos gráficos
+src/config.ts              Dirección pública de la API
+src/main.tsx               Entrada de React
 ```
+
+Cada pantalla y componente mantiene su archivo `*.module.css` junto al código que lo usa.
 
 ## Colaboración
 

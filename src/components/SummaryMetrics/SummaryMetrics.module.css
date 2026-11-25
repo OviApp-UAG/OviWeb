@@ -1,0 +1,85 @@
+.summaryMetrics {
+  display: grid;
+  grid-template-columns: 1.15fr 1.65fr 2fr;
+  align-items: start;
+  margin: 0 0 1.75rem;
+  padding: 1rem 0;
+  border-block: 1px solid #829782;
+}
+
+.metric {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-content: start;
+  gap: .35rem .85rem;
+  min-height: 4.5rem;
+  padding: 0 1.25rem;
+  font-size: .8125rem;
+}
+
+.metric:first-child {
+  padding-left: 0;
+}
+
+.metric + .metric {
+  border-left: 1px solid #a2afa0;
+}
+
+.metric dt {
+  grid-column: 2;
+  grid-row: 1;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.metric dd {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.metric .metricNote {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  color: var(--muted);
+  font-size: inherit;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.metricRanches dt {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  font-weight: 400;
+}
+
+.metricOverdue dd:first-of-type {
+  color: #886700;
+}
+
+@media (max-width: 46rem) {
+  .summaryMetrics {
+    grid-template-columns: 1fr 1fr;
+    row-gap: .65rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .metric {
+    padding-inline: .75rem;
+  }
+
+  .metricOverdue {
+    grid-column: span 2;
+    min-height: 0;
+    padding: .75rem 0 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .metric.metricOverdue {
+    border-left: 0;
+  }
+}

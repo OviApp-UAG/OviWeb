@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import logo from './assets/logo.png'
+import logo from '../../assets/logo.png'
+import styles from './Sidebar.module.css'
 
 const icons = {
   summary: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -30,44 +31,44 @@ function Icon({ name }: { name: keyof typeof icons }) {
   )
 }
 
-export function Sidebar({ demo = false }: { demo?: boolean }) {
+export function Sidebar({ demo = false, active = 'summary' }: { demo?: boolean; active?: 'summary' | 'requests' | 'history' }) {
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <aside className="sidebar" aria-label="Barra lateral">
-      <div className="sidebar-brand">
+    <aside className={styles.sidebar} aria-label="Barra lateral">
+      <div className={styles.sidebarBrand}>
         <a href="#resumen" aria-label="OviApp, ir al Resumen" onClick={() => setMenuOpen(false)}>
           <img src={logo} alt="" width="50" height="50" />
         </a>
-        <button className="menu-toggle" type="button" aria-label="Menú principal" aria-expanded={menuOpen} aria-controls="sidebar-content" onClick={() => setMenuOpen(!menuOpen)}>
+        <button className={styles.menuToggle} type="button" aria-label="Menú principal" aria-expanded={menuOpen} aria-controls="sidebar-content" onClick={() => setMenuOpen(!menuOpen)}>
           <Icon name="menu" />
         </button>
       </div>
-      <div className={`sidebar-content${menuOpen ? ' sidebar-content--open' : ''}`} id="sidebar-content">
-        <nav className="sidebar-nav" aria-label="Navegación principal">
+      <div className={`${styles.sidebarContent}${menuOpen ? ' ' + styles.sidebarContentOpen : ''}`} id="sidebar-content">
+        <nav className={styles.sidebarNav} aria-label="Navegación principal">
           <ul>
             <li>
-              <a className="sidebar-item" href="#resumen" aria-current="page" onClick={() => setMenuOpen(false)}>
+              <a className={styles.sidebarItem} href="#resumen" aria-current={active === 'summary' ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
                 <Icon name="summary" /> Resumen
               </a>
             </li>
             {navigation.map((item) => (
               <li key={item.icon}>
                 {demo && 'demoHref' in item ? (
-                  <a className="sidebar-item" href={item.demoHref} onClick={() => setMenuOpen(false)}>
+                  <a className={styles.sidebarItem} href={item.demoHref} aria-current={active === item.icon ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
                     <Icon name={item.icon} /> {item.label}
                   </a>
                 ) : (
-                  <button className="sidebar-item" type="button" disabled><Icon name={item.icon} /> {item.label}</button>
+                  <button className={styles.sidebarItem} type="button" disabled><Icon name={item.icon} /> {item.label}</button>
                 )}
               </li>
             ))}
           </ul>
         </nav>
-        <div className="sidebar-footer">
-          <button className="sidebar-item" type="button" disabled><Icon name="help" /> Ayuda</button>
-          <button className="sidebar-item" type="button" disabled><Icon name="settings" /> Configuración de la cuenta</button>
-          <button className="sidebar-item sidebar-profile" type="button" disabled><Icon name="profile" /> Usuario y perfil actual</button>
+        <div className={styles.sidebarFooter}>
+          <button className={styles.sidebarItem} type="button" disabled><Icon name="help" /> Ayuda</button>
+          <button className={styles.sidebarItem} type="button" disabled><Icon name="settings" /> Configuración de la cuenta</button>
+          <button className={`${styles.sidebarItem} ${styles.sidebarProfile}`} type="button" disabled><Icon name="profile" /> Usuario y perfil actual</button>
         </div>
       </div>
     </aside>
