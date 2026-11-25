@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Sidebar } from '../components/Sidebar/Sidebar'
+import { AffiliatedRanches } from '../pages/AffiliatedRanches/AffiliatedRanches'
+import { AffiliationApplications } from '../pages/AffiliationApplications/AffiliationApplications'
+import { AffiliationWithdrawals } from '../pages/AffiliationWithdrawals/AffiliationWithdrawals'
 import { RequestDetail } from '../pages/RequestDetail/RequestDetail'
 import { RequestsPage } from '../pages/Requests/RequestsPage'
 import { requestHref } from '../features/association/requests'
 import { Summary } from '../pages/Summary/Summary'
-import { applyDemoAction, createDemo, toSummaryData } from '../features/association/demo'
+import { applyAffiliationDecision, applyDemoAction, createDemo, getDemoWithdrawals, getSharedAnimals, toSummaryData } from '../features/association/demo'
+import { getRanchDirectory } from '../features/association/affiliations'
+import type { AffiliationDecision } from '../features/association/affiliations'
 import type { SummaryData } from '../features/association/types'
 import ui from '../components/ui/ui.module.css'
 import styles from './App.module.css'
@@ -16,8 +21,21 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
   const detailOpen = isDemo && hash.startsWith('#solicitudes/')
   const listOpen = isDemo && hash === '#solicitudes'
   const inRequests = detailOpen || listOpen
-  const contentId = detailOpen ? 'solicitud-detalle' : listOpen ? 'solicitudes-lista' : 'resumen'
+  const ranchesOpen = isDemo && hash === '#ranchos-afiliados'
+  const applicationsOpen = isDemo && hash === '#afiliaciones'
+  const withdrawalsOpen = isDemo && hash === '#afiliaciones/bajas'
+  const inAffiliations = applicationsOpen || withdrawalsOpen
+  const contentId = detailOpen ? 'solicitud-detalle' : listOpen ? 'solicitudes-lista' : ranchesOpen ? 'ranchos-afiliados' :
+    applicationsOpen ? 'afiliaciones-incorporaciones' : withdrawalsOpen ? 'afiliaciones-bajas' : 'resumen'
+  const activeSection = inRequests ? 'requests' : ranchesOpen ? 'ranches' : inAffiliations ? 'affiliations' : hash === '#actividad' ? 'history' : 'summary'
   const request = detailOpen ? demo.requests.find(({ id }) => requestHref(id) === hash) : undefined
+  const { affiliationDecisions, affiliations } = demo
+  const ranches = getRanchDirectory(affiliations.applications, affiliationDecisions)
+  const withdrawals = getDemoWithdrawals(demo)
+
+  function recordAffiliationDecision(id: string, decision: AffiliationDecision) {
+    setDemo((current) => applyAffiliationDecision(current, id, decision))
+  }
 
   useEffect(() => {
     const updateHash = () => setHash(window.location.hash)
@@ -41,8 +59,8 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
         target?.focus({ preventScroll: true })
         target?.scrollIntoView()
       }}>Ir al contenido</a>
-      <Sidebar demo={isDemo} active={inRequests ? 'requests' : hash === '#actividad' ? 'history' : 'summary'} />
-      <div className={styles.portalView} hidden={inRequests}>
+      <Sidebar demo={isDemo} active={activeSection} />
+      <div className={styles.portalView} hidden={inRequests || ranchesOpen || inAffiliations}>
         <Summary
           dataByPeriod={summaryByPeriod ?? toSummaryData(demo)}
           isDemo={isDemo}
@@ -54,6 +72,10 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
           <RequestsPage requests={demo.requests} initialPeriod={demo.period} />
         </div>
       )}
+      {ranchesOpen && <AffiliatedRanches ranches={ranches} decisions={affiliationDecisions} withdrawals={withdrawals}
+        requests={demo.requests} animalsByRanch={Object.fromEntries(ranches.map(({ id }) => [id, getSharedAnimals(demo, id)]))} />}
+      {applicationsOpen && <AffiliationApplications cases={affiliations.applications} decisions={affiliationDecisions} onDecision={recordAffiliationDecision} />}
+      {withdrawalsOpen && <AffiliationWithdrawals cases={withdrawals} decisions={affiliationDecisions} onDecision={recordAffiliationDecision} />}
       {detailOpen && (request ? (
         <RequestDetail key={request.id} request={request} onAction={(action) => {
           const now = new Date()

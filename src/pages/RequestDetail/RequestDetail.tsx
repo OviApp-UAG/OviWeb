@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import ui from '../../components/ui/ui.module.css'
 import styles from './RequestDetail.module.css'
-import { demoReviewers, demoUser } from '../../features/association/demo'
+import { demoReviewers, demoUser, formatDate } from '../../features/association/affiliations'
 import type { DemoAction, DemoRequest } from '../../features/association/demo'
 
 const dateFormat = new Intl.DateTimeFormat('es-MX', {
@@ -121,8 +121,8 @@ export function RequestDetail({ request, onAction }: { request: DemoRequest; onA
               {record && (
                 <>
                   <dt>Animal</dt><dd>{record.animal}</dd>
-                  <dt>Madre</dt><dd>{record.mother}</dd>
-                  <dt>Nacimiento</dt><dd><time dateTime={record.birthDate}>{dateFormat.format(new Date(record.birthDate))}</time></dd>
+                  <dt>Madre</dt><dd>{record.mother ?? 'No compartida'}</dd>
+                  <dt>Nacimiento</dt><dd>{record.birthDate ? <time dateTime={record.birthDate}>{formatDate(record.birthDate)}</time> : 'Sin registro'}</dd>
                 </>
               )}
               <dt>Rancho</dt><dd>{request.ranch.name}</dd>

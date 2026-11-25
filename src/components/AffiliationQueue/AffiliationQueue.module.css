@@ -1,0 +1,142 @@
+.navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: .75rem;
+}
+
+.navigation a {
+  padding: .4rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: .875rem;
+}
+
+.navigation a[aria-current] {
+  background: #e6ece3;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+
+.actions button {
+  min-height: 2.25rem;
+  padding: .35rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: .8125rem;
+  font-weight: 650;
+}
+
+.actions button:disabled {
+  opacity: .55;
+}
+
+.accept {
+  background: #e6f0e3;
+  color: #30563d;
+}
+
+.reject {
+  background: #f8e9e7;
+  color: #813a32;
+}
+
+.secondary {
+  background: var(--surface);
+  color: var(--green);
+}
+
+.details {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+@container (min-width: 48rem) {
+  .details {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.column {
+  display: grid;
+  align-content: start;
+  gap: .75rem;
+  min-width: 0;
+}
+
+.card,
+.note {
+  padding: 1rem;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  border-radius: 4px;
+  background: #eaf0e7;
+  color: var(--green);
+}
+
+.note p {
+  margin-top: .25rem;
+}
+
+.history {
+  margin: .75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history li + li {
+  margin-top: .75rem;
+}
+
+.history time {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.dialog {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: rgb(24 38 30 / 50%);
+}
+
+.dialog h2 {
+  margin: 0 0 .75rem;
+  font-size: 1.25rem;
+}
+
+.dialog form,
+.dialog label {
+  display: grid;
+  gap: .5rem;
+  font-size: .875rem;
+}
+
+.dialog form {
+  gap: .85rem;
+}
+
+.dialog textarea {
+  width: 100%;
+  padding: .45rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  resize: vertical;
+  font: inherit;
+}

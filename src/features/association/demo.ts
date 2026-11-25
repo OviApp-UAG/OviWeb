@@ -1,21 +1,17 @@
+import { createAffiliationCases, demoAffiliatedRanches, demoReviewers, demoUser, formatDate, getRanchDirectory, sharedAnimals } from './affiliations'
+import type { AffiliationDecision, Animal } from './affiliations'
 import { getSummaryPeriod } from './period'
 import type { PendingRequest, RecentActivity, SummaryData } from './types'
 
-export const demoUser = { id: 'ana', name: 'Ana Robles' }
-const reviewer = { id: 'diego', name: 'Diego Vargas' }
-export const demoReviewers = [demoUser, reviewer]
-
-const ranches = [
-  { id: 'encinos', name: 'Los Encinos' },
-  { id: 'mezquite', name: 'El Mezquite' },
-  { id: 'loma', name: 'La Loma' },
-  { id: 'palmas', name: 'Las Palmas' },
-]
-
-const types = {
+const requestTypes = {
   birth: { id: 'birth', name: 'Corrección de nacimiento', pluralName: 'Correcciones de nacimiento' },
   late: { id: 'late', name: 'Alta extemporánea', pluralName: 'Altas extemporáneas' },
   tag: { id: 'tag', name: 'Rectificación de arete', pluralName: 'Rectificaciones de arete' },
+}
+
+type Field = 'birthWeight' | 'birthType' | 'tag' | 'bornAt'
+const fields: Record<Field, string> = {
+  birthWeight: 'Peso al nacimiento', birthType: 'Tipo de parto', tag: 'Arete', bornAt: 'Fecha de nacimiento',
 }
 
 export type DemoAction =
@@ -24,22 +20,17 @@ export type DemoAction =
   | { type: 'approve' | 'reject'; reason: string }
 
 export type DemoRequest = PendingRequest & {
-  period: string
   submittedBy: string
   original: string
   proposed: string
   evidence: string
-  record?: { field: string; animal: string; mother: string; birthDate: string; reason: string }
+  record: { field: string; animal: string; mother?: string; birthDate?: string; reason: string }
+  change: { field: Field; value: string }
   assignedAt?: string
   resolution?: { result: 'Aprobada' | 'Rechazada' | 'Cancelada'; reason: string; occurredAt: string; by: string }
 }
 
-type DemoState = {
-  period: string
-  ranchCounts: Record<string, number>
-  requests: DemoRequest[]
-  activity: RecentActivity[]
-}
+type DemoState = ReturnType<typeof createDemo>
 
 function daysBefore(date: Date, days: number) {
   const copy = new Date(date)
@@ -47,78 +38,139 @@ function daysBefore(date: Date, days: number) {
   return copy.toISOString()
 }
 
-export function createDemo(now = new Date()): DemoState {
+export function createDemo(now = new Date()) {
   const period = getSummaryPeriod(now)
   const previousCutoff = new Date(`${period}-01T18:00:00Z`)
   previousCutoff.setUTCDate(0)
+  const monthStart = new Date(`${period}-01T06:00:00Z`).toISOString()
   const previousPeriod = getSummaryPeriod(previousCutoff)
+  const [esperanza, encino] = [demoAffiliatedRanches.esperanza, demoAffiliatedRanches.encino]
+  const diego = demoReviewers[1]
 
-  const seed: readonly (readonly [
-    string, keyof typeof types, number, typeof demoUser | undefined, number, string, string, string,
-  ])[] = [
-    ['Corregir peso al nacer', 'birth', 0, undefined, 10, '2.4 kg', '3.4 kg', 'Bitácora de pesaje del lote A.'],
-    ['Registrar nacimiento de la cordera 067', 'late', 1, demoUser, 8, 'Sin registro de nacimiento', 'Cordera 067 · madre 031', 'Bitácora de partos y ficha de la madre.'],
-    ['Rectificar arete del semental', 'tag', 2, reviewer, 7, 'Arete 084', 'Arete 048', 'Referencia de la lectura física del arete.'],
-    ['Corregir tipo de parto', 'birth', 3, demoUser, 6, 'Parto simple', 'Parto doble', 'Registro de camada en la bitácora.'],
-    ['Registrar nacimiento de los mellizos 102 y 103', 'late', 0, undefined, 5, 'Sin registro de nacimiento', 'Mellizos 102 y 103 · madre 021', 'Bitácora de nacimientos de Los Encinos.'],
-    ['Corregir sexo de la cría 042', 'birth', 1, demoUser, 3, 'Macho', 'Hembra', 'Ficha de revisión física de la cría.'],
-    ['Rectificar arete de la cordera', 'tag', 2, undefined, 2, 'Arete 121', 'Arete 112', 'Inventario de identificación del rancho.'],
-    ['Actualizar la madre registrada', 'birth', 3, reviewer, 1, 'Madre 014', 'Madre 041', 'Bitácora del corral de maternidad.'],
-  ]
-
-  const makeRequests = (cutoff: Date, snapshotPeriod: string, count: number): DemoRequest[] =>
-    seed.slice(0, count).map(([title, type, ranch, responsible, age, original, proposed, evidence], index) => {
-      const reference = `SOL-${snapshotPeriod.replace('-', '')}-${String(index + 1).padStart(2, '0')}`
-      const firstAttendedAt = index === 3 ? daysBefore(cutoff, 2) : undefined
-      return {
-        id: reference, reference, period: snapshotPeriod, title, type: types[type], ranch: ranches[ranch],
-        responsible, receivedAt: daysBefore(cutoff, age),
-        firstAttentionOverdue: age >= 7 && !firstAttendedAt, firstAttendedAt,
-        submittedBy: ['Mariana Ríos', 'Bruno Salas', 'Elena Soto', 'Raúl Luna'][ranch],
-        original, proposed, evidence,
-        record: index === 0 ? {
-          field: 'Peso al nacimiento', animal: 'PEL-0268', mother: 'PEL-0047',
-          birthDate: daysBefore(cutoff, 28),
-          reason: 'Se transcribió incorrectamente el peso de la libreta de nacimiento. Se adjunta el registro utilizado durante la captura.',
-        } : undefined,
-      }
-    })
-
-  const requests = [...makeRequests(now, period, seed.length), ...makeRequests(previousCutoff, previousPeriod, 4)]
-  const closedExamples: NonNullable<DemoRequest['resolution']>[] = [
-    { result: 'Aprobada', reason: 'El registro coincide con la evidencia aportada.', occurredAt: daysBefore(now, 3), by: demoUser.name },
-    { result: 'Rechazada', reason: 'El arete propuesto no coincide con la lectura documentada.', occurredAt: daysBefore(now, 2), by: reviewer.name },
-    { result: 'Cancelada', reason: 'La persona solicitante retiró el trámite.', occurredAt: daysBefore(now, 1), by: requests[4].submittedBy },
-  ]
-  const closedRequests = [requests[0], requests[2], requests[4]].map((request, index) => {
-    const resolution = closedExamples[index]
-    const reference = `SOL-${period.replace('-', '')}-${seed.length + index + 1}`
+  function makeRequest({ number, title, ranch, animal, type, field, value, age, responsible, attended, outcome, previous }: {
+    number: number; title: string; ranch: typeof esperanza | typeof encino; animal: Animal
+    type: keyof typeof requestTypes; field: Field; value: string; age: number
+    responsible?: typeof demoUser; attended?: boolean; outcome?: NonNullable<DemoRequest['resolution']>['result']; previous?: boolean
+  }): DemoRequest {
+    const cutoff = previous ? previousCutoff : now
+    const received = daysBefore(cutoff, age)
+    const receivedAt = previous || received >= monthStart ? received : monthStart
+    const reference = `SOL-${getSummaryPeriod(new Date(receivedAt)).replace('-', '')}-${String(number).padStart(2, '0')}`
+    const formatField = (entry?: string) => entry ? (field === 'bornAt' ? formatDate(entry) : entry) : 'Sin registro'
     return {
-      ...request, id: reference, reference, resolution, firstAttentionOverdue: false,
-      responsible: [demoUser, reviewer, undefined][index],
-      firstAttendedAt: index === 2 ? undefined : resolution.occurredAt,
+      id: reference, reference, title, ranch, type: requestTypes[type], responsible, receivedAt,
+      submittedBy: ranch.owner, assignedAt: responsible ? receivedAt : undefined,
+      firstAttendedAt: attended ? cutoff.toISOString() : undefined,
+      firstAttentionOverdue: !outcome && !attended && Date.parse(cutoff.toISOString()) - Date.parse(receivedAt) >= 7 * 86400000,
+      original: formatField(animal[field]), proposed: formatField(value),
+      evidence: `${field === 'tag' ? 'Lectura de arete' : 'Bitácora de nacimiento'} · ${animal.id}`,
+      record: { field: fields[field], animal: animal.id, mother: animal.mother, birthDate: animal.bornAt, reason: `Actualizar el registro de ${animal.id} según la evidencia adjunta.` },
+      change: { field, value },
+      resolution: outcome ? {
+        result: outcome, occurredAt: cutoff.toISOString(),
+        by: outcome === 'Cancelada' ? ranch.owner : responsible?.name ?? demoUser.name,
+        reason: outcome === 'Aprobada' ? 'La evidencia respalda el cambio.' : outcome === 'Rechazada' ? 'La evidencia no respalda el cambio.' : 'La persona solicitante retiró el trámite.',
+      } : undefined,
     }
-  })
+  }
+
+  const [adult, male, katahdin, female] = sharedAnimals.esperanza
+  const [, young, ram, lamb] = sharedAnimals.encino
+  const requests = [
+    makeRequest({ number: 1, title: 'Corregir peso al nacer', ranch: esperanza, animal: male, type: 'birth', field: 'birthWeight', value: '3.60 kg', age: 10 }),
+    makeRequest({ number: 2, title: 'Registrar nacimiento de la oveja LE-0194', ranch: esperanza, animal: katahdin, type: 'late', field: 'bornAt', value: '2024-04-10', age: 8, responsible: demoUser }),
+    makeRequest({ number: 3, title: 'Rectificar arete del semental', ranch: encino, animal: ram, type: 'tag', field: 'tag', value: '048', age: 7, responsible: diego }),
+    makeRequest({ number: 4, title: 'Corregir tipo de parto', ranch: esperanza, animal: female, type: 'birth', field: 'birthType', value: 'Doble', age: 6, responsible: demoUser, attended: true }),
+    makeRequest({ number: 5, title: 'Corregir peso al nacer de la cría EE-0042', ranch: encino, animal: young, type: 'birth', field: 'birthWeight', value: '3.55 kg', age: 5 }),
+    makeRequest({ number: 6, title: 'Corregir fecha de nacimiento de la cordera EE-0102', ranch: encino, animal: lamb, type: 'birth', field: 'bornAt', value: '2026-06-01', age: 3, responsible: demoUser }),
+    makeRequest({ number: 7, title: 'Rectificar arete de la cordera', ranch: esperanza, animal: female, type: 'tag', field: 'tag', value: '033', age: 2 }),
+    makeRequest({ number: 8, title: 'Corregir tipo de parto de la cordera EE-0102', ranch: encino, animal: lamb, type: 'birth', field: 'birthType', value: 'Doble', age: 1, responsible: diego }),
+    makeRequest({ number: 9, title: 'Completar peso al nacer de la oveja LE-0251', ranch: esperanza, animal: adult, type: 'birth', field: 'birthWeight', value: '3.10 kg', age: 12, responsible: demoUser, attended: true, outcome: 'Aprobada' }),
+    makeRequest({ number: 10, title: 'Revisar fecha de nacimiento del semental', ranch: encino, animal: ram, type: 'birth', field: 'bornAt', value: '2024-02-21', age: 9, responsible: diego, attended: true, outcome: 'Rechazada' }),
+    makeRequest({ number: 11, title: 'Actualizar peso al nacer de la cordera EE-0102', ranch: encino, animal: lamb, type: 'birth', field: 'birthWeight', value: '3.00 kg', age: 9, outcome: 'Cancelada' }),
+    makeRequest({ number: 1, title: 'Revisar fecha de nacimiento de la oveja LE-0251', ranch: esperanza, animal: adult, type: 'birth', field: 'bornAt', value: '2022-03-18', age: 12, previous: true, responsible: demoUser, attended: true, outcome: 'Rechazada' }),
+  ]
   return {
-    period,
-    ranchCounts: { [period]: 12, [previousPeriod]: 10 },
-    requests: [...requests, ...closedRequests],
-    activity: [
-      { id: 'affiliation', occurredAt: now.toISOString(), description: 'Afiliación activada', context: 'Rancho Las Palmas' },
-      { id: 'attention', occurredAt: daysBefore(now, 2), description: 'Primera atención registrada', context: 'Rancho Las Palmas', requestId: requests[3].id },
-      { id: 'received', occurredAt: requests[7].receivedAt, description: 'Solicitud de corrección recibida', context: 'Rancho Las Palmas', requestId: requests[7].id },
-      { id: 'past-affiliation', occurredAt: previousCutoff.toISOString(), description: 'Expediente de afiliación actualizado', context: 'Rancho La Loma' },
-    ],
+    period, previousPeriod, requests,
+    affiliations: createAffiliationCases(now),
+    affiliationDecisions: {} as Record<string, AffiliationDecision>,
   }
 }
 
+export function getDemoWithdrawals(state: DemoState) {
+  return state.affiliations.withdrawals.map((item) => ({
+    ...item,
+    followUps: state.requests.filter((request) => request.ranch.id === item.ranch.id &&
+      (state.affiliationDecisions[item.id] ? Boolean(state.affiliationDecisions[item.id].followUps[request.id]) : !request.resolution))
+      .map((request) => ({
+        id: request.id, reference: request.reference, title: request.title,
+        status: request.firstAttentionOverdue ? 'Primera atención vencida'
+          : request.firstAttendedAt ? 'En revisión' : request.responsible ? 'Asignada' : 'Sin asignar',
+      })),
+  }))
+}
+
+export function applyAffiliationDecision(state: DemoState, id: string, decision: AffiliationDecision): DemoState {
+  if (state.affiliationDecisions[id]) return state
+  const withdrawal = decision.result === 'Baja confirmada'
+  const item = (withdrawal ? state.affiliations.withdrawals : state.affiliations.applications).find((entry) => entry.id === id)
+  if (!item) return state
+  const pending = withdrawal ? state.requests.filter((request) => request.ranch.id === item.ranch.id && !request.resolution) : []
+  if (pending.some((request) => !decision.followUps[request.id])) return state
+  const ids = new Set(pending.map((request) => request.id))
+  return {
+    ...state,
+    affiliationDecisions: { ...state.affiliationDecisions, [id]: decision },
+    requests: state.requests.map((request) => ids.has(request.id) ? {
+      ...request, firstAttentionOverdue: false,
+      resolution: {
+        result: 'Cancelada', by: item.reviewer, occurredAt: decision.at,
+        reason: decision.followUps[request.id] === 'Cerrar' ? 'Cerrada por baja de afiliación.' : 'Remitida al rancho por baja de afiliación.',
+      },
+    } : request),
+  }
+}
+
+export function getSharedAnimals(state: DemoState, ranchId: string): Animal[] {
+  const animals: Readonly<Record<string, readonly Animal[]>> = sharedAnimals
+  return (animals[ranchId] ?? []).map((animal) => {
+    const approved = state.requests.flatMap((request) => (
+      request.ranch.id === ranchId && request.record.animal === animal.id && request.resolution?.result === 'Aprobada'
+        ? [{ change: request.change, at: request.resolution.occurredAt }] : []
+    )).sort((first, second) => first.at.localeCompare(second.at))
+    return approved.reduce((current, { change }) => ({ ...current, [change.field]: change.value }), animal)
+  })
+}
+
 export function toSummaryData(state: DemoState): Record<string, SummaryData> {
-  return Object.fromEntries(Object.entries(state.ranchCounts).map(([period, activeRanchCount]) => [
+  const ranches = getRanchDirectory(state.affiliations.applications, state.affiliationDecisions)
+  const currentActiveCount = ranches.filter((ranch) => ranch.status === 'Activa').length
+  const historicalActiveCount = Object.values(demoAffiliatedRanches).filter((ranch) =>
+    ranch.status === 'Activa' && ranch.affiliationDate.slice(0, 7) <= state.previousPeriod).length
+  const activity: RecentActivity[] = state.requests.flatMap((request) => {
+    const event = (suffix: string, occurredAt: string, description: string): RecentActivity => ({
+      id: `${request.id}-${suffix}`, occurredAt, description, context: request.ranch.name, requestId: request.id,
+    })
+    return [
+      event('received', request.receivedAt, 'Solicitud recibida'),
+      ...(request.assignedAt ? [event('assigned', request.assignedAt, `Solicitud asignada a ${request.responsible?.name}`)] : []),
+      ...(request.firstAttendedAt ? [event('attended', request.firstAttendedAt, 'Primera atención registrada')] : []),
+      ...(request.resolution ? [event('resolved', request.resolution.occurredAt, `Solicitud ${request.resolution.result.toLowerCase()}`)] : []),
+    ]
+  })
+  for (const item of [...state.affiliations.applications, ...state.affiliations.withdrawals]) {
+    const decision = state.affiliationDecisions[item.id]
+    if (decision) activity.push({
+      id: item.id, occurredAt: decision.at, description: decision.result === 'Aceptada' ? 'Afiliación activada' :
+        decision.result === 'Rechazada' ? 'Incorporación rechazada' : 'Baja de afiliación confirmada',
+      context: item.ranch.name,
+    })
+  }
+  return Object.fromEntries([state.period, state.previousPeriod].map((period) => [
     period, {
-      activeRanchCount,
-      currentUserId: demoUser.id,
-      pendingRequests: state.requests.filter((request) => request.period === period && !request.resolution),
-      recentActivity: state.activity.filter((event) => getSummaryPeriod(new Date(event.occurredAt)) === period),
+      activeRanchCount: period === state.period ? currentActiveCount : historicalActiveCount, currentUserId: demoUser.id,
+      pendingRequests: state.requests.filter((request) => !request.resolution && getSummaryPeriod(new Date(request.receivedAt)) === period),
+      recentActivity: activity.filter((event) => getSummaryPeriod(new Date(event.occurredAt)) === period),
     },
   ]))
 }
@@ -129,35 +181,26 @@ export function applyDemoAction(state: DemoState, id: string, action: DemoAction
 
   const occurredAt = now.toISOString()
   let updated: DemoRequest
-  let description: string
 
   switch (action.type) {
     case 'assign': {
       const responsible = demoReviewers.find(({ id }) => id === action.reviewerId)
       if (request.responsible || !responsible) return state
       updated = { ...request, responsible, assignedAt: occurredAt }
-      description = `Solicitud asignada a ${responsible.name}`
       break
     }
     case 'attend':
       if (request.responsible?.id !== demoUser.id || request.firstAttendedAt) return state
       updated = { ...request, firstAttendedAt: occurredAt, firstAttentionOverdue: false }
-      description = 'Primera atención registrada'
       break
     case 'approve':
     case 'reject': {
-      const note = action.reason.trim()
-      if (request.responsible?.id !== demoUser.id || !request.firstAttendedAt || !note) return state
+      const reason = action.reason.trim()
+      if (request.responsible?.id !== demoUser.id || !request.firstAttendedAt || !reason) return state
       const result = action.type === 'approve' ? 'Aprobada' : 'Rechazada'
-      updated = { ...request, resolution: { result, reason: note, occurredAt, by: demoUser.name } }
-      description = `Solicitud ${result.toLowerCase()}`
+      updated = { ...request, resolution: { result, reason, occurredAt, by: demoUser.name } }
       break
     }
   }
-
-  return {
-    ...state,
-    requests: state.requests.map((item) => item.id === id ? updated : item),
-    activity: [{ id: `${id}-${action.type}`, occurredAt, description, context: updated.ranch.name, requestId: id }, ...state.activity],
-  }
+  return { ...state, requests: state.requests.map((item) => item.id === id ? updated : item) }
 }

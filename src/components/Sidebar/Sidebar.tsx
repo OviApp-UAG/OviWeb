@@ -17,8 +17,8 @@ const icons = {
 
 const navigation = [
   { icon: 'requests', label: 'Solicitudes', demoHref: '#solicitudes' },
-  { icon: 'ranches', label: 'Ranchos afiliados' },
-  { icon: 'affiliations', label: 'Afiliaciones' },
+  { icon: 'ranches', label: 'Ranchos afiliados', demoHref: '#ranchos-afiliados' },
+  { icon: 'affiliations', label: 'Afiliaciones', demoHref: '#afiliaciones' },
   { icon: 'team', label: 'Equipo' },
   { icon: 'history', label: 'Historial', demoHref: '#actividad' },
 ] as const
@@ -31,7 +31,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
   )
 }
 
-export function Sidebar({ demo = false, active = 'summary' }: { demo?: boolean; active?: 'summary' | 'requests' | 'history' }) {
+export function Sidebar({ demo = false, active = 'summary' }: { demo?: boolean; active?: 'summary' | (typeof navigation)[number]['icon'] }) {
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
