@@ -5,6 +5,7 @@ import { Account } from '../pages/Account/Account'
 import { AffiliatedRanches } from '../pages/AffiliatedRanches/AffiliatedRanches'
 import { AffiliationApplications } from '../pages/AffiliationApplications/AffiliationApplications'
 import { AffiliationWithdrawals } from '../pages/AffiliationWithdrawals/AffiliationWithdrawals'
+import { DuplicateReviews } from '../pages/DuplicateReviews/DuplicateReviews'
 import { InstitutionalData } from '../pages/InstitutionalData/InstitutionalData'
 import { InstitutionalHistory } from '../pages/InstitutionalHistory/InstitutionalHistory'
 import { RequestDetail } from '../pages/RequestDetail/RequestDetail'
@@ -19,9 +20,10 @@ import styles from './App.module.css'
 function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, SummaryData>> }) {
   const [period] = useState(getSummaryPeriod)
   const [hash, setHash] = useState(() => window.location.hash)
-  const detailOpen = hash.startsWith('#solicitudes/')
+  const duplicatesOpen = hash === '#solicitudes/duplicados'
+  const detailOpen = hash.startsWith('#solicitudes/') && !duplicatesOpen
   const listOpen = hash === '#solicitudes'
-  const inRequests = detailOpen || listOpen
+  const inRequests = detailOpen || listOpen || duplicatesOpen
   const ranchesOpen = hash === '#ranchos-afiliados'
   const applicationsOpen = hash === '#afiliaciones'
   const withdrawalsOpen = hash === '#afiliaciones/bajas'
@@ -33,7 +35,7 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
   const accountRoute = accountRoutes[hash as keyof typeof accountRoutes]
   const dataRoute = dataRoutes[hash as keyof typeof dataRoutes]
   const contentId = accessView ? 'acceso' : accountRoute ? 'cuenta' : dataRoute ? 'datos' : detailOpen ? 'solicitud-detalle' :
-    listOpen ? 'solicitudes-lista' : ranchesOpen ? 'ranchos-afiliados' :
+    listOpen ? 'solicitudes-lista' : duplicatesOpen ? 'posibles-duplicados' : ranchesOpen ? 'ranchos-afiliados' :
       applicationsOpen ? 'afiliaciones-incorporaciones' : withdrawalsOpen ? 'afiliaciones-bajas' :
         teamOpen ? 'equipo' : historyOpen ? 'historial' : 'resumen'
   const activeSection = accountRoute ? 'account' : dataRoute ? 'data' : inRequests ? 'requests' :
@@ -76,6 +78,7 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
         <InstitutionalHistory movements={[]} initialPeriod={period} />
       </div>
       {detailOpen && <RequestDetail />}
+      {duplicatesOpen && <DuplicateReviews />}
       {accountRoute && <Account view={accountRoute.view} />}
       {dataRoute && <InstitutionalData view={dataRoute.view} />}
     </div>

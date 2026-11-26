@@ -61,6 +61,10 @@ export function RequestsPage({ requests, initialPeriod }: { requests: readonly A
       <header className={ui.pageHeader}>
         <div><h1>Solicitudes</h1><p>Consulta y revisión de trámites de la asociación</p></div>
       </header>
+      <nav className={ui.sectionNav} aria-label="Bandejas de revisión">
+        <a href="#solicitudes" aria-current="page">Solicitudes</a>
+        <a href="#solicitudes/duplicados">Posibles duplicados</a>
+      </nav>
       <div className={`${ui.tabs} ${styles.statusFilters}`} role="group" aria-label="Estado del trámite">
         {statuses.map(({ value, label }) => (
           <button key={value} type="button" aria-pressed={value === status} onClick={() => {
