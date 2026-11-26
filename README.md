@@ -9,7 +9,7 @@ Portal de asociación de OviApp. Base inicial con **React 19, TypeScript 7 y Vit
 - Configuración pública de API y proxy de desarrollo hacia OviAPI.
 - Dependencias fijadas en package-lock.json para instalación reproducible.
 
-La carga de datos, las operaciones de escritura y la autenticación quedan pendientes de la integración con OviAPI. El alcance offline futuro será de consulta de datos descargados, conforme al SRS.
+El registro de cuenta consume OviAPI. La carga de datos, las demás operaciones de escritura y el inicio de sesión quedan pendientes de integración. El alcance offline futuro será de consulta de datos descargados, conforme al SRS.
 
 ## Instalar y ejecutar
 
@@ -29,8 +29,14 @@ Si ya tienes .env, conserva tus valores en lugar de sobrescribirlo. Abre http://
 |---|---|---|
 | VITE_API_BASE_URL | /api | Base pública disponible mediante src/config.ts |
 | VITE_API_PROXY_TARGET | http://127.0.0.1:8000 | Destino del proxy /api del servidor de desarrollo |
+| VITE_PRIVACY_NOTICE_VERSION | — | Versión vigente configurada en OviAPI |
+| VITE_PRIVACY_NOTICE_URL | — | URL HTTPS del aviso publicado en entornos compartidos |
 
 El proxy permite consultar OviAPI durante el desarrollo. Con [OviAPI](https://github.com/OviApp-UAG/OviAPI) iniciado, http://127.0.0.1:5173/api/health/ devuelve el estado de la API. Las pantallas se pueden recorrer sin iniciar el backend.
+
+Para probar el registro en local, inicia OviAPI con PostgreSQL migrado y `PRIVACY_NOTICE_VERSION=dev-provisional-0`. En desarrollo con proxy local, OviWeb usa esa versión por defecto. Abre http://127.0.0.1:5173/#acceso/registro y usa datos ficticios en una base de desarrollo. Una respuesta 201 muestra el identificador de la cuenta creada.
+
+El sitio de pruebas `https://oviweb.onrender.com` muestra el aviso v0.1 antes de registrar cuentas ficticias. Usa la API cloud del entorno de pruebas, cuya configuración de registro debe tener `PRIVACY_NOTICE_VERSION=0.1`.
 
 Los valores VITE_* son públicos y pueden quedar incorporados al JavaScript del navegador: no coloques contraseñas, tokens privados ni claves de AWS en ellos. Reinicia Vite tras cambiar .env. Referencia: [variables de entorno de Vite](https://vite.dev/guide/env-and-mode).
 

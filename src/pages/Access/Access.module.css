@@ -51,3 +51,29 @@
 .back {
   font-size: .875rem;
 }
+
+.registrationHint,
+.registrationError,
+.registrationResult p {
+  margin: 0;
+  font-size: .875rem;
+}
+
+.registrationHint,
+.registrationResult p {
+  color: var(--muted);
+}
+
+.registrationError {
+  color: #982d24;
+}
+
+.registrationResult {
+  display: grid;
+  gap: .5rem;
+  overflow-wrap: anywhere;
+}
+
+.registrationResult strong {
+  color: var(--green);
+}

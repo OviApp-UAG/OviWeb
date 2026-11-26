@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Aviso de privacidad para pruebas | OviApp</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        font-family: system-ui, sans-serif;
+        line-height: 1.6;
+        color: #252c28;
+        background: #f3f4ef;
+      }
+      body { margin: 0; padding: clamp(1rem, 5vw, 3rem); }
+      main {
+        max-width: 44rem;
+        margin-inline: auto;
+        padding: clamp(1.25rem, 5vw, 2.75rem);
+        border: 1px solid #d8dfd5;
+        border-radius: .5rem;
+        background: #fff;
+      }
+      a { color: #395c4b; text-underline-offset: .2em; }
+      h1 { margin: 1rem 0 .5rem; font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 1.15; }
+      h2 { margin: 1.75rem 0 .5rem; font-size: 1.125rem; }
+      p { margin: .55rem 0; }
+      .status { color: #395c4b; font-weight: 650; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a href="/#acceso/registro">← Volver a Crear cuenta</a>
+      <h1>Aviso de privacidad para pruebas de OviApp</h1>
+      <p class="status">Versión 0.1 · Borrador para pruebas internas · 26 de noviembre de 2026</p>
+      <p>Este aviso describe el registro de cuentas ficticias en OviWeb. Usa un nombre inventado, un teléfono y correo reservados para la prueba y una contraseña creada para esta actividad. Evita ingresar datos de personas o ranchos reales, credenciales que uses en otros servicios, fotografías o documentos.</p>
+
+      <h2>Información del registro y finalidad</h2>
+      <p>OviWeb envía a OviAPI el nombre, el teléfono, el correo electrónico, la contraseña y la aceptación del aviso. OviAPI guarda la cuenta en PostgreSQL con un identificador, la fecha de creación y la versión y fecha de aceptación del aviso. La contraseña se almacena como un hash. El servicio conserva una huella del origen para limitar intentos y un registro de auditoría del alta.</p>
+      <p>El equipo usa estos datos para revisar la creación de cuentas, el guardado en la base de datos y la trazabilidad del registro. El teléfono y el correo quedan pendientes de verificación al registrarse.</p>
+
+      <h2>Acceso y retiro de registros de prueba</h2>
+      <p>El acceso a los registros corresponde a quienes operan el entorno de prueba. Si ingresaste información real por error o necesitas retirar una cuenta de prueba, avisa por el canal donde el equipo coordinó la actividad. Comparte el identificador de la cuenta y mantén tu contraseña privada. El equipo revisará qué información puede retirar y qué registros se conservan por motivos de operación o auditoría.</p>
+
+      <h2>Registro con datos reales</h2>
+      <p>La apertura del registro público está pendiente de aprobar y publicar el aviso vigente.</p>
+    </main>
+  </body>
+</html>
