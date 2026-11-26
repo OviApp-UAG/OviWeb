@@ -20,7 +20,7 @@ const navigation = [
   { icon: 'ranches', label: 'Ranchos afiliados', demoHref: '#ranchos-afiliados' },
   { icon: 'affiliations', label: 'Afiliaciones', demoHref: '#afiliaciones' },
   { icon: 'team', label: 'Equipo', demoHref: '#equipo' },
-  { icon: 'history', label: 'Historial', demoHref: '#actividad' },
+  { icon: 'history', label: 'Historial', demoHref: '#historial' },
 ] as const
 
 function Icon({ name }: { name: keyof typeof icons }) {

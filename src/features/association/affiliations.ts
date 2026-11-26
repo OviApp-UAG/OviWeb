@@ -23,7 +23,7 @@ export type Animal = {
   birthType?: string
 }
 
-type Event = { at: string; text: string }
+type Event = { at: string; text: string; action: string; actor: { id?: string; name: string } }
 type FollowUp = { id: string; reference: string; title: string; status: string }
 export type Disposition = 'Cerrar' | 'Remitir al rancho'
 export type AffiliationDecision = {
@@ -87,8 +87,10 @@ export function createAffiliationCases(now: Date) {
       deadline: kind === 'baja' ? limit.toISOString() : undefined,
       reviewer: demoUser.name, followUps: [],
       history: [
-        { at: receivedAt, text: `${ranch.owner} envió la solicitud de ${kind === 'baja' ? 'baja' : 'incorporación'}.` },
-        { at: new Date(received.getTime() + 60 * 60 * 1000).toISOString(), text: `Solicitud asignada a ${demoUser.name}.` },
+        { at: receivedAt, action: kind === 'baja' ? 'Solicitud de baja recibida' : 'Solicitud de incorporación recibida',
+          actor: { name: ranch.owner }, text: `${ranch.owner} envió la solicitud de ${kind === 'baja' ? 'baja' : 'incorporación'}.` },
+        { at: new Date(received.getTime() + 60 * 60 * 1000).toISOString(), action: 'Asignación de responsable',
+          actor: demoUser, text: `Solicitud asignada a ${demoUser.name}.` },
       ],
     }
   }

@@ -1,9 +1,10 @@
 import { createAffiliationCases, demoAffiliatedRanches, demoReviewers, demoUser, formatDate, getRanchDirectory, sharedAnimals } from './affiliations'
 import type { AffiliationDecision, Animal, Ranch } from './affiliations'
 import { getSummaryPeriod } from './period'
-import { applyInvitationAction, createDemoInvitations, getRequestReviewers, updateMemberAccess } from './team'
+import { applyInvitationAction, createDemoInvitations, getDemoTeam, getRequestReviewers, teamPermissionLabels, updateMemberAccess } from './team'
 import type { InvitationAction, MemberAccess, TeamAccess } from './team'
 import type { PendingRequest, RecentActivity, SummaryData } from './types'
+import type { HistoryActor, InstitutionalMovement } from './history'
 
 const requestTypes = {
   birth: { id: 'birth', name: 'Corrección de nacimiento', pluralName: 'Correcciones de nacimiento' },
@@ -29,6 +30,7 @@ export type DemoRequest = PendingRequest & {
   record: { field: string; animal: string; mother?: string; birthDate?: string; reason: string }
   change: { field: Field; value: string }
   assignedAt?: string
+  assignedBy?: HistoryActor
   resolution?: { result: 'Aprobada' | 'Rechazada' | 'Cancelada'; reason: string; occurredAt: string; by: string }
 }
 
@@ -61,7 +63,7 @@ export function createDemo(now = new Date()) {
     const formatField = (entry?: string) => entry ? (field === 'bornAt' ? formatDate(entry) : entry) : 'Sin registro'
     return {
       id: reference, reference, title, ranch, type: requestTypes[type], responsible, receivedAt,
-      submittedBy: ranch.owner, assignedAt: responsible ? receivedAt : undefined,
+      submittedBy: ranch.owner, assignedAt: responsible ? receivedAt : undefined, assignedBy: responsible ? demoUser : undefined,
       firstAttendedAt: attended ? cutoff.toISOString() : undefined,
       firstAttentionOverdue: !outcome && !attended && Date.parse(cutoff.toISOString()) - Date.parse(receivedAt) >= 7 * 86400000,
       original: formatField(animal[field]), proposed: formatField(value),
@@ -97,16 +99,44 @@ export function createDemo(now = new Date()) {
     affiliations: createAffiliationCases(now),
     invitations: createDemoInvitations(now),
     teamAccess: {} as TeamAccess,
+    teamHistory: [] as InstitutionalMovement[],
     affiliationDecisions: {} as Record<string, AffiliationDecision>,
   }
 }
 
 export function applyDemoInvitation(state: DemoState, action: InvitationAction, ranches: readonly Ranch[], now = new Date()): DemoState {
-  return { ...state, invitations: applyInvitationAction(state.invitations, action, ranches, now) }
+  const invitations = applyInvitationAction(state.invitations, action, ranches, now)
+  const invitation = action.type === 'cancel' ? invitations.find(({ id }) => id === action.id) : invitations[0]
+  if (!invitation) return state
+  const labels = { create: 'Invitación creada', resend: 'Invitación reenviada', cancel: 'Invitación cancelada' }
+  const movement: InstitutionalMovement = {
+    id: crypto.randomUUID(), occurredAt: now.toISOString(), actor: demoUser, action: labels[action.type],
+    reference: 'Invitaciones del equipo', ranches: ranches.filter(({ id }) => invitation.ranchIds.includes(id)),
+    description: invitation.profile,
+  }
+  return { ...state, invitations, teamHistory: [...state.teamHistory, movement] }
 }
 
-export function applyDemoMemberAccess(state: DemoState, id: string, grant: MemberAccess, ranches: readonly Ranch[]): DemoState {
-  return { ...state, teamAccess: updateMemberAccess(state.teamAccess, id, grant, ranches) }
+export function applyDemoMemberAccess(state: DemoState, id: string, grant: MemberAccess, ranches: readonly Ranch[], now = new Date()): DemoState {
+  const teamAccess = updateMemberAccess(state.teamAccess, id, grant, ranches)
+  const before = getDemoTeam(ranches, state.teamAccess).find((person) => person.id === id)
+  const after = getDemoTeam(ranches, teamAccess).find((person) => person.id === id)
+  if (!before || !after) return state
+
+  const permissions = (member: typeof before) => member.permissions.map((permission) => teamPermissionLabels[permission]).join(', ') || 'Sin permisos'
+  const scope = (member: typeof before) => member.ranches.map(({ name }) => name).join(', ') || 'Sin ranchos asignados'
+  const changes = [
+    { field: 'Permisos', before: permissions(before), after: permissions(after) },
+    { field: 'Ranchos asignados', before: scope(before), after: scope(after) },
+  ].filter((change) => change.before !== change.after)
+  if (!changes.length) return state
+
+  const movement: InstitutionalMovement = {
+    id: crypto.randomUUID(), occurredAt: now.toISOString(), actor: demoUser, action: 'Acceso de integrante actualizado',
+    reference: 'Equipo de la asociación', description: after.name, reason: teamAccess[id].reason, changes,
+    ranches: ranches.filter(({ id: ranchId }) => [...before.ranches, ...after.ranches].some(({ id }) => id === ranchId)),
+  }
+  return { ...state, teamAccess, teamHistory: [...state.teamHistory, movement] }
 }
 
 export function getDemoWithdrawals(state: DemoState) {
@@ -154,30 +184,52 @@ export function getSharedAnimals(state: DemoState, ranchId: string): Animal[] {
   })
 }
 
-export function toSummaryData(state: DemoState): Record<string, SummaryData> {
+export function getInstitutionalHistory(state: DemoState): InstitutionalMovement[] {
+  const movements = [...state.teamHistory]
+  for (const request of state.requests) {
+    const add = (id: string, occurredAt: string, action: string, actor: HistoryActor, description: string, reason?: string) => {
+      movements.push({
+        id: `${request.id}-${id}`, occurredAt, action, actor, description, reason,
+        ranches: [request.ranch], reference: request.reference, requestId: request.id,
+      })
+    }
+    add('received', request.receivedAt, 'Solicitud recibida', { name: request.submittedBy }, request.title)
+    if (request.assignedAt && request.assignedBy && request.responsible) {
+      add('assigned', request.assignedAt, 'Asignación de responsable', request.assignedBy, `Solicitud asignada a ${request.responsible.name}.`)
+    }
+    if (request.firstAttendedAt && request.responsible) {
+      add('attended', request.firstAttendedAt, 'Primera atención registrada', request.responsible, request.title)
+    }
+    if (request.resolution) {
+      const { by, occurredAt, result, reason } = request.resolution
+      add('resolved', occurredAt, `Solicitud ${result.toLowerCase()}`, demoReviewers.find(({ name }) => name === by) ?? { name: by }, request.title, reason)
+    }
+  }
+  for (const item of [...state.affiliations.applications, ...state.affiliations.withdrawals]) {
+    const context = { ranches: [item.ranch], reference: item.id }
+    for (const event of item.history) {
+      movements.push({ ...context, id: `${item.id}-${event.at}`, occurredAt: event.at, action: event.action, actor: event.actor, description: event.text })
+    }
+    const decision = state.affiliationDecisions[item.id]
+    if (decision) movements.push({
+      ...context, id: item.id, occurredAt: decision.at, actor: demoReviewers.find(({ name }) => name === item.reviewer) ?? { name: item.reviewer },
+      action: decision.result === 'Aceptada' ? 'Afiliación activada' :
+        decision.result === 'Rechazada' ? 'Incorporación rechazada' : 'Baja de afiliación confirmada',
+      description: `Resolución de la solicitud de ${item.deadline ? 'baja' : 'incorporación'}.`, reason: decision.reason,
+    })
+  }
+  return movements
+}
+
+export function toSummaryData(state: DemoState, history = getInstitutionalHistory(state)): Record<string, SummaryData> {
   const ranches = getRanchDirectory(state.affiliations.applications, state.affiliationDecisions)
   const currentActiveCount = ranches.filter((ranch) => ranch.status === 'Activa').length
   const historicalActiveCount = Object.values(demoAffiliatedRanches).filter((ranch) =>
     ranch.status === 'Activa' && ranch.affiliationDate.slice(0, 7) <= state.previousPeriod).length
-  const activity: RecentActivity[] = state.requests.flatMap((request) => {
-    const event = (suffix: string, occurredAt: string, description: string): RecentActivity => ({
-      id: `${request.id}-${suffix}`, occurredAt, description, context: request.ranch.name, requestId: request.id,
-    })
-    return [
-      event('received', request.receivedAt, 'Solicitud recibida'),
-      ...(request.assignedAt ? [event('assigned', request.assignedAt, `Solicitud asignada a ${request.responsible?.name}`)] : []),
-      ...(request.firstAttendedAt ? [event('attended', request.firstAttendedAt, 'Primera atención registrada')] : []),
-      ...(request.resolution ? [event('resolved', request.resolution.occurredAt, `Solicitud ${request.resolution.result.toLowerCase()}`)] : []),
-    ]
-  })
-  for (const item of [...state.affiliations.applications, ...state.affiliations.withdrawals]) {
-    const decision = state.affiliationDecisions[item.id]
-    if (decision) activity.push({
-      id: item.id, occurredAt: decision.at, description: decision.result === 'Aceptada' ? 'Afiliación activada' :
-        decision.result === 'Rechazada' ? 'Incorporación rechazada' : 'Baja de afiliación confirmada',
-      context: item.ranch.name,
-    })
-  }
+  const activity: RecentActivity[] = history.map(({ id, occurredAt, action, description, ranches, requestId }) => ({
+    id, occurredAt, description: requestId && action === 'Asignación de responsable' ? description : action,
+    context: ranches.map(({ name }) => name).join(', ') || undefined, requestId,
+  }))
   return Object.fromEntries([state.period, state.previousPeriod].map((period) => [
     period, {
       activeRanchCount: period === state.period ? currentActiveCount : historicalActiveCount, currentUserId: demoUser.id,
@@ -200,7 +252,7 @@ export function applyDemoAction(state: DemoState, id: string, action: DemoAction
       const reviewer = getRequestReviewers(ranches, state.teamAccess, request.ranch.id).find(({ id }) => id === action.reviewerId)
       const responsible = reviewer && { id: reviewer.id, name: reviewer.name }
       if (request.responsible || !responsible) return state
-      updated = { ...request, responsible, assignedAt: occurredAt }
+      updated = { ...request, responsible, assignedAt: occurredAt, assignedBy: demoUser }
       break
     }
     case 'attend':

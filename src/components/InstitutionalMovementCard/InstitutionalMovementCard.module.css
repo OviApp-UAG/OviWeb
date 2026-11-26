@@ -1,0 +1,222 @@
+.card {
+  display: grid;
+  grid-template-columns: var(--history-columns);
+  align-items: center;
+  gap: .5rem 1.25rem;
+  min-block-size: 4.875rem;
+  padding: .75rem var(--history-inset);
+  border-block-start: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.card:hover,
+.card:focus-within {
+  background: #f8faf6;
+}
+
+.heading,
+.context,
+.reference {
+  min-width: 0;
+}
+
+.heading h3 {
+  margin: 0 0 .25rem;
+  font-size: .9375rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.context {
+  display: flex;
+  align-items: baseline;
+  gap: .55rem;
+  color: var(--muted);
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+
+.context > span,
+.ranchNames {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reason {
+  flex: 1;
+  border-inline-start: 1px solid #cbd5c9;
+  padding-inline-start: .55rem;
+}
+
+.time,
+.reference {
+  font-size: .8125rem;
+}
+
+.time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.reference {
+  display: grid;
+  gap: .15rem;
+}
+
+.ranchNames {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.referenceCode {
+  color: var(--muted);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  inline-size: var(--history-action-width);
+}
+
+.actions a,
+.actions button,
+.details form button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: .3rem .6rem;
+  border: 1px solid transparent;
+  border-radius: .35rem;
+  background: transparent;
+  color: var(--green);
+  font-size: .8125rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.actions a,
+.actions button {
+  justify-content: center;
+  inline-size: 100%;
+  border-color: var(--border);
+  background: var(--surface);
+  white-space: nowrap;
+}
+
+.actions a:hover,
+.actions button:hover,
+.details form button:hover {
+  border-color: var(--border);
+  background: #edf2e9;
+}
+
+.details {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 4vw, 1.75rem);
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--surface);
+  color: var(--text);
+  font-size: .875rem;
+}
+
+.details::backdrop {
+  background: rgb(27 37 30 / .38);
+}
+
+.details h3 {
+  margin: 0 0 .35rem;
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+.dialogMeta {
+  margin-bottom: 1rem;
+  color: var(--muted);
+}
+
+.dialogScope {
+  margin-bottom: .35rem;
+  font-weight: 650;
+}
+
+.dialogReason {
+  margin-top: 1rem;
+  padding: .75rem;
+  border-inline-start: 3px solid #aebfaf;
+  border-radius: .25rem;
+  background: #f3f6f0;
+}
+
+.dialogReason p {
+  margin-top: .2rem;
+}
+
+.details dl {
+  display: grid;
+  gap: .6rem;
+  margin: 1rem 0 0;
+}
+
+.details dt {
+  font-weight: 650;
+}
+
+.details dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.details form {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+  padding-top: .6rem;
+  border-top: 1px solid var(--border);
+}
+
+@container (max-width: 46rem) {
+  .card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .4rem .65rem;
+    min-block-size: 6.75rem;
+  }
+
+  .heading {
+    grid-column: 1 / -1;
+  }
+
+  .time,
+  .reference {
+    grid-column: 1;
+  }
+
+  .reference {
+    display: flex;
+    align-items: baseline;
+    gap: .45rem;
+    grid-row: 2;
+  }
+
+  .time {
+    grid-row: 3;
+    font-size: .75rem;
+  }
+
+  .referenceCode {
+    flex-shrink: 0;
+  }
+
+  .actions {
+    grid-column: 2;
+    grid-row: 2 / 4;
+  }
+}
+
+@container (max-width: 24rem) {
+  .reference {
+    display: grid;
+    gap: 0;
+  }
+}
