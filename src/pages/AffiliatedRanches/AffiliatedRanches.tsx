@@ -53,6 +53,10 @@ export function AffiliatedRanches({ ranches, decisions, withdrawals, requests, a
           <p>Consulta los ranchos vinculados a la asociación y su información compartida.</p>
         </div>
       </header>
+      <nav className={ui.sectionNav} aria-label="Expedientes institucionales">
+        <a href="#ranchos-afiliados" aria-current="page">Ranchos afiliados</a>
+        <a href="#ranchos-afiliados/archivo">Archivo institucional</a>
+      </nav>
       <div className={`${ui.panel} ${styles.filters}`} role="group" aria-label="Filtros de ranchos">
         <label>Nombre<input type="search" placeholder="Buscar rancho" value={name} onChange={(event) => setName(event.target.value)} /></label>
         {filters.map(({ label, empty, value, update, options }) => (

@@ -6,6 +6,7 @@ import { AffiliatedRanches } from '../pages/AffiliatedRanches/AffiliatedRanches'
 import { AffiliationApplications } from '../pages/AffiliationApplications/AffiliationApplications'
 import { AffiliationWithdrawals } from '../pages/AffiliationWithdrawals/AffiliationWithdrawals'
 import { DuplicateReviews } from '../pages/DuplicateReviews/DuplicateReviews'
+import { InstitutionalArchive } from '../pages/InstitutionalArchive/InstitutionalArchive'
 import { InstitutionalData } from '../pages/InstitutionalData/InstitutionalData'
 import { InstitutionalHistory } from '../pages/InstitutionalHistory/InstitutionalHistory'
 import { RequestDetail } from '../pages/RequestDetail/RequestDetail'
@@ -25,6 +26,7 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
   const listOpen = hash === '#solicitudes'
   const inRequests = detailOpen || listOpen || duplicatesOpen
   const ranchesOpen = hash === '#ranchos-afiliados'
+  const archiveOpen = hash === '#ranchos-afiliados/archivo'
   const applicationsOpen = hash === '#afiliaciones'
   const withdrawalsOpen = hash === '#afiliaciones/bajas'
   const inAffiliations = applicationsOpen || withdrawalsOpen
@@ -35,11 +37,11 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
   const accountRoute = accountRoutes[hash as keyof typeof accountRoutes]
   const dataRoute = dataRoutes[hash as keyof typeof dataRoutes]
   const contentId = accessView ? 'acceso' : accountRoute ? 'cuenta' : dataRoute ? 'datos' : detailOpen ? 'solicitud-detalle' :
-    listOpen ? 'solicitudes-lista' : duplicatesOpen ? 'posibles-duplicados' : ranchesOpen ? 'ranchos-afiliados' :
+    listOpen ? 'solicitudes-lista' : duplicatesOpen ? 'posibles-duplicados' : archiveOpen ? 'archivo-institucional' : ranchesOpen ? 'ranchos-afiliados' :
       applicationsOpen ? 'afiliaciones-incorporaciones' : withdrawalsOpen ? 'afiliaciones-bajas' :
         teamOpen ? 'equipo' : historyOpen ? 'historial' : 'resumen'
   const activeSection = accountRoute ? 'account' : dataRoute ? 'data' : inRequests ? 'requests' :
-    ranchesOpen ? 'ranches' : inAffiliations ? 'affiliations' : teamOpen ? 'team' : historyOpen ? 'history' : 'summary'
+    ranchesOpen || archiveOpen ? 'ranches' : inAffiliations ? 'affiliations' : teamOpen ? 'team' : historyOpen ? 'history' : 'summary'
 
   useEffect(() => {
     const updateHash = () => setHash(window.location.hash)
@@ -71,6 +73,7 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
         <RequestsPage requests={[]} initialPeriod={period} />
       </div>
       {ranchesOpen && <AffiliatedRanches ranches={[]} decisions={{}} withdrawals={[]} requests={[]} animalsByRanch={{}} />}
+      {archiveOpen && <InstitutionalArchive />}
       {applicationsOpen && <AffiliationApplications cases={[]} decisions={{}} />}
       {withdrawalsOpen && <AffiliationWithdrawals cases={[]} decisions={{}} />}
       {teamOpen && <Team ranches={[]} members={[]} invitations={[]} showInvitations={teamInvitationsOpen} />}
