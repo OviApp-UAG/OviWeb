@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import { RanchRecord } from '../../components/RanchRecord/RanchRecord'
+import type { AuthorizedAncestor } from '../../components/AnimalGenealogy/AnimalGenealogy'
 import ui from '../../components/ui/ui.module.css'
 import { formatDate } from '../../features/association/affiliations'
 import type { AffiliationCase, AffiliationDecision, Animal, Ranch } from '../../features/association/affiliations'
@@ -10,12 +11,13 @@ import styles from './AffiliatedRanches.module.css'
 const columns = ['Rancho', 'Municipio y estado', 'Responsable del rancho', 'Fecha de afiliación', 'Técnico asignado', 'Estado de afiliación', 'Acción']
 const normalize = (value: string) => value.trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
 
-export function AffiliatedRanches({ ranches, decisions, withdrawals, requests, animalsByRanch }: {
+export function AffiliatedRanches({ ranches, decisions, withdrawals, requests, animalsByRanch, ancestorsByRanch }: {
   ranches: readonly Ranch[]
   decisions: Readonly<Record<string, AffiliationDecision>>
   withdrawals: readonly AffiliationCase[]
   requests: readonly AssociationRequest[]
   animalsByRanch: Readonly<Record<string, readonly Animal[]>>
+  ancestorsByRanch?: Readonly<Record<string, Readonly<Record<string, readonly AuthorizedAncestor[]>>>>
 }) {
   const [name, setName] = useState('')
   const [municipality, setMunicipality] = useState('')
@@ -74,7 +76,8 @@ export function AffiliatedRanches({ ranches, decisions, withdrawals, requests, a
         <h2 id="ranch-record-title">Expediente del rancho</h2>
         {selected && <RanchRecord key={selected.id} ranch={selected} withdrawal={decisions[`baja-${selected.id}`]}
           withdrawalCase={withdrawals.find(({ ranch }) => ranch.id === selected.id)}
-          requests={requests.filter(({ ranch }) => ranch.id === selected.id)} animals={animalsByRanch[selected.id]} />}
+          requests={requests.filter(({ ranch }) => ranch.id === selected.id)} animals={animalsByRanch[selected.id] ?? []}
+          ancestorsByAnimal={ancestorsByRanch?.[selected.id]} />}
       </section>
     </main>
   )

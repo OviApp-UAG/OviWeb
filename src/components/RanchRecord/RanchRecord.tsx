@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { AnimalGenealogy } from '../AnimalGenealogy/AnimalGenealogy'
+import type { AuthorizedAncestor } from '../AnimalGenealogy/AnimalGenealogy'
 import { RanchTable } from '../RanchTable/RanchTable'
 import ui from '../ui/ui.module.css'
 import { formatDate, formatDateTime } from '../../features/association/affiliations'
@@ -7,12 +9,13 @@ import type { AssociationRequest } from '../../features/association/requests'
 import { requestHref } from '../../features/association/requests'
 import styles from './RanchRecord.module.css'
 
-const sections = ['Resumen', 'Inventario', 'Nacimientos', 'Solicitudes', 'Historial de afiliación'] as const
+const sections = ['Resumen', 'Inventario', 'Nacimientos', 'Genealogía', 'Solicitudes', 'Historial de afiliación'] as const
 const inventoryColumns = ['Folio', 'Sexo', 'Raza', 'Etapa', 'Estado', 'Fecha de nacimiento']
 
-export function RanchRecord({ ranch, withdrawal, withdrawalCase, animals, requests }: {
+export function RanchRecord({ ranch, withdrawal, withdrawalCase, animals, requests, ancestorsByAnimal }: {
   ranch: Ranch; withdrawal?: AffiliationDecision; withdrawalCase?: AffiliationCase
   animals: readonly Animal[]; requests: readonly AssociationRequest[]
+  ancestorsByAnimal?: Readonly<Record<string, readonly AuthorizedAncestor[]>>
 }) {
   const [section, setSection] = useState<(typeof sections)[number]>('Inventario')
   const [animalId, setAnimalId] = useState<string>()
@@ -68,6 +71,19 @@ export function RanchRecord({ ranch, withdrawal, withdrawalCase, animals, reques
             <RanchTable label="Nacimientos compartidos" columns={['Folio', 'Fecha de nacimiento', 'Madre']} rows={animals.flatMap((item) => item.bornAt ? [{
               id: item.id, cells: [item.id, formatDate(item.bornAt), item.mother ?? 'No compartida'],
             }] : [])} />
+          </>
+        )}
+        {current === 'Genealogía' && (
+          <>
+            <h4>Genealogía compartida</h4>
+            <label className={styles.animalFilter}>
+              Animal
+              <select value={animal?.id ?? ''} onChange={(event) => setAnimalId(event.target.value)} disabled={!animals.length}>
+                <option value="">{animals.length ? 'Selecciona un animal' : 'Sin animales disponibles'}</option>
+                {animals.map(({ id }) => <option key={id} value={id}>{id}</option>)}
+              </select>
+            </label>
+            {animal && <AnimalGenealogy animalLabel={animal.id} ancestors={ancestorsByAnimal?.[animal.id]} />}
           </>
         )}
         {current === 'Solicitudes' && (
