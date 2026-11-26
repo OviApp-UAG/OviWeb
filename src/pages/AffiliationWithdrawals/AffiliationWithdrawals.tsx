@@ -12,7 +12,6 @@ export function AffiliationWithdrawals(props: AffiliationQueueData) {
         <div><h1>Solicitud de baja</h1><p>Consulta las solicitudes de salida de la asociación · Datos de demostración</p></div>
       </header>
       <AffiliationQueue {...props} kind="withdrawal"
-        note={<><strong>Efecto de la baja</strong><p>Al hacerse efectiva, la asociación pierde acceso al expediente vigente y conserva el archivo histórico permitido.</p></>}
         renderDetails={({ ranch, receivedAt, deadline, reviewer, followUps }, decision) => (
           <>
             <section className={`${ui.panel} ${styles.card}`}>

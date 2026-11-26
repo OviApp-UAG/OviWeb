@@ -11,7 +11,6 @@ export function AffiliationApplications(props: AffiliationQueueData) {
         <div><h1>Solicitud de incorporación</h1><p>Revisa las solicitudes de afiliación · Datos de demostración</p></div>
       </header>
       <AffiliationQueue {...props} kind="application"
-        note={<><strong>Alcance de la afiliación</strong><p>La propiedad permanece con el productor. La asociación accede al expediente institucional autorizado.</p></>}
         renderDetails={({ ranch, receivedAt }) => (
           <section className={`${ui.panel} ${styles.details}`}>
             <h2>Datos de la solicitud</h2>

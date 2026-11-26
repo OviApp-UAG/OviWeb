@@ -15,10 +15,9 @@ export type AffiliationQueueData = {
   onDecision: (id: string, decision: AffiliationDecision) => void
 }
 
-export function AffiliationQueue({ kind, cases, decisions, onDecision, renderDetails, note }: AffiliationQueueData & {
+export function AffiliationQueue({ kind, cases, decisions, onDecision, renderDetails }: AffiliationQueueData & {
   kind: 'application' | 'withdrawal'
   renderDetails: (item: AffiliationCase, decision?: AffiliationDecision) => ReactNode
-  note: ReactNode
 }) {
   const [view, setView] = useState<'pending' | 'resolved'>('pending')
   const [selectedId, setSelectedId] = useState<string>()
@@ -104,7 +103,6 @@ export function AffiliationQueue({ kind, cases, decisions, onDecision, renderDet
                   {decision && <li><time dateTime={decision.at}>{formatDateTime(decision.at)}</time><p>{decision.result} por {selected.reviewer}.</p><p>{decision.reason}</p></li>}
                 </ol>
               </section>
-              <aside className={styles.note}>{note}</aside>
             </div>
           </>
         )}

@@ -71,21 +71,10 @@
   min-width: 0;
 }
 
-.card,
-.note {
+.card {
   padding: 1rem;
   font-size: .875rem;
   overflow-wrap: anywhere;
-}
-
-.note {
-  border-radius: 4px;
-  background: #eaf0e7;
-  color: var(--green);
-}
-
-.note p {
-  margin-top: .25rem;
 }
 
 .history {
