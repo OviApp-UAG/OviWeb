@@ -1,0 +1,78 @@
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.form fieldset {
+  display: grid;
+  gap: .85rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.form label {
+  display: grid;
+  gap: .35rem;
+  color: var(--text);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.form input,
+.form textarea,
+.form fieldset select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .6rem .7rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 400;
+  opacity: 1;
+}
+
+.form label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: flex-start;
+  gap: .55rem;
+  font-weight: 400;
+}
+
+.form input[type="checkbox"] {
+  flex: none;
+  width: 1rem;
+  min-height: auto;
+  margin: .15rem 0 0;
+}
+
+.form textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+}
+
+.actions button {
+  min-height: 2.75rem;
+  padding: .45rem .85rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.actions p {
+  color: var(--muted);
+  font-size: .8125rem;
+}

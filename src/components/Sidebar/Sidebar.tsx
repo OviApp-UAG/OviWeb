@@ -10,7 +10,7 @@ const icons = {
   team: 'M4 4h16v16H4z M8 8h1 M12 8h4 M8 12h1 M12 12h4 M8 16h1 M12 16h4',
   history: 'M3 12a9 9 0 1 0 2.6-6.4L3 8 M3 3v5h5 M12 7v5l3 2',
   help: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M9.3 9a2.8 2.8 0 0 1 5.4 1c0 1.8-2.7 2.3-2.7 4 M12 17h.01',
-  settings: 'M9 3h6l.6 2.7 2 .9 2.5-.9 2 3.5-2 1.8v2l2 1.8-2 3.5-2.5-.9-2 .9L15 21H9l-.6-2.7-2-.9-2.5.9-2-3.5 2-1.8v-2l-2-1.8 2-3.5 2.5.9 2-.9L9 3Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+  access: 'M14 4h6v16h-6 M3 12h12 M11 8l4 4-4 4',
   profile: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M6 18a6.5 6.5 0 0 1 12 0',
   menu: 'M4 6h16 M4 12h16 M4 18h16',
 }
@@ -31,7 +31,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
   )
 }
 
-export function Sidebar({ active = 'summary' }: { active?: 'summary' | (typeof navigation)[number]['icon'] }) {
+export function Sidebar({ active = 'summary' }: { active?: 'summary' | 'account' | (typeof navigation)[number]['icon'] }) {
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
@@ -63,8 +63,10 @@ export function Sidebar({ active = 'summary' }: { active?: 'summary' | (typeof n
         </nav>
         <div className={styles.sidebarFooter}>
           <button className={styles.sidebarItem} type="button" disabled><Icon name="help" /> Ayuda</button>
-          <button className={styles.sidebarItem} type="button" disabled><Icon name="settings" /> Configuración</button>
-          <button className={`${styles.sidebarItem} ${styles.sidebarProfile}`} type="button" disabled><Icon name="profile" /> Usuario</button>
+          <a className={styles.sidebarItem} href="#acceso" onClick={() => setMenuOpen(false)}><Icon name="access" /> Iniciar sesión</a>
+          <a className={`${styles.sidebarItem} ${styles.sidebarProfile}`} href="#cuenta" aria-current={active === 'account' ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
+            <Icon name="profile" /> Mi cuenta
+          </a>
         </div>
       </div>
     </aside>

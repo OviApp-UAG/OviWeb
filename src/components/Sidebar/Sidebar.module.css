@@ -88,6 +88,10 @@
   background: transparent;
 }
 
+.sidebarFooter .sidebarItem[aria-current="page"] {
+  background: #dce5d9;
+}
+
 .sidebarFooter .sidebarProfile {
   margin-top: .3rem;
   padding-block: .7rem .3rem;
