@@ -7,7 +7,7 @@ const icons = {
   requests: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7',
   ranches: 'M3 10l9-7 9 7 M5 9v12h14V9 M9 21v-7h6v7',
   affiliations: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M8 12l3 3 5-6',
-  team: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z M20 21v-2a4 4 0 0 0-3-4 M16 3.1a4 4 0 0 1 0 7.8',
+  team: 'M4 4h16v16H4z M8 8h1 M12 8h4 M8 12h1 M12 12h4 M8 16h1 M12 16h4',
   history: 'M3 12a9 9 0 1 0 2.6-6.4L3 8 M3 3v5h5 M12 7v5l3 2',
   help: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M9.3 9a2.8 2.8 0 0 1 5.4 1c0 1.8-2.7 2.3-2.7 4 M12 17h.01',
   settings: 'M9 3h6l.6 2.7 2 .9 2.5-.9 2 3.5-2 1.8v2l2 1.8-2 3.5-2.5-.9-2 .9L15 21H9l-.6-2.7-2-.9-2.5.9-2-3.5 2-1.8v-2l-2-1.8 2-3.5 2.5.9 2-.9L9 3Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
@@ -19,7 +19,7 @@ const navigation = [
   { icon: 'requests', label: 'Solicitudes', demoHref: '#solicitudes' },
   { icon: 'ranches', label: 'Ranchos afiliados', demoHref: '#ranchos-afiliados' },
   { icon: 'affiliations', label: 'Afiliaciones', demoHref: '#afiliaciones' },
-  { icon: 'team', label: 'Equipo' },
+  { icon: 'team', label: 'Equipo', demoHref: '#equipo' },
   { icon: 'history', label: 'Historial', demoHref: '#actividad' },
 ] as const
 
@@ -67,8 +67,8 @@ export function Sidebar({ demo = false, active = 'summary' }: { demo?: boolean; 
         </nav>
         <div className={styles.sidebarFooter}>
           <button className={styles.sidebarItem} type="button" disabled><Icon name="help" /> Ayuda</button>
-          <button className={styles.sidebarItem} type="button" disabled><Icon name="settings" /> Configuración de la cuenta</button>
-          <button className={`${styles.sidebarItem} ${styles.sidebarProfile}`} type="button" disabled><Icon name="profile" /> Usuario y perfil actual</button>
+          <button className={styles.sidebarItem} type="button" disabled><Icon name="settings" /> Configuración</button>
+          <button className={`${styles.sidebarItem} ${styles.sidebarProfile}`} type="button" disabled><Icon name="profile" /> Usuario</button>
         </div>
       </div>
     </aside>

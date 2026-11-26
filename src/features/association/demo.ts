@@ -1,6 +1,8 @@
 import { createAffiliationCases, demoAffiliatedRanches, demoReviewers, demoUser, formatDate, getRanchDirectory, sharedAnimals } from './affiliations'
-import type { AffiliationDecision, Animal } from './affiliations'
+import type { AffiliationDecision, Animal, Ranch } from './affiliations'
 import { getSummaryPeriod } from './period'
+import { applyInvitationAction, createDemoInvitations, getRequestReviewers, updateMemberAccess } from './team'
+import type { InvitationAction, MemberAccess, TeamAccess } from './team'
 import type { PendingRequest, RecentActivity, SummaryData } from './types'
 
 const requestTypes = {
@@ -93,8 +95,18 @@ export function createDemo(now = new Date()) {
   return {
     period, previousPeriod, requests,
     affiliations: createAffiliationCases(now),
+    invitations: createDemoInvitations(now),
+    teamAccess: {} as TeamAccess,
     affiliationDecisions: {} as Record<string, AffiliationDecision>,
   }
+}
+
+export function applyDemoInvitation(state: DemoState, action: InvitationAction, ranches: readonly Ranch[], now = new Date()): DemoState {
+  return { ...state, invitations: applyInvitationAction(state.invitations, action, ranches, now) }
+}
+
+export function applyDemoMemberAccess(state: DemoState, id: string, grant: MemberAccess, ranches: readonly Ranch[]): DemoState {
+  return { ...state, teamAccess: updateMemberAccess(state.teamAccess, id, grant, ranches) }
 }
 
 export function getDemoWithdrawals(state: DemoState) {
@@ -184,7 +196,9 @@ export function applyDemoAction(state: DemoState, id: string, action: DemoAction
 
   switch (action.type) {
     case 'assign': {
-      const responsible = demoReviewers.find(({ id }) => id === action.reviewerId)
+      const ranches = getRanchDirectory(state.affiliations.applications, state.affiliationDecisions)
+      const reviewer = getRequestReviewers(ranches, state.teamAccess, request.ranch.id).find(({ id }) => id === action.reviewerId)
+      const responsible = reviewer && { id: reviewer.id, name: reviewer.name }
       if (request.responsible || !responsible) return state
       updated = { ...request, responsible, assignedAt: occurredAt }
       break

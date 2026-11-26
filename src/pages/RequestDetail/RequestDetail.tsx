@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import ui from '../../components/ui/ui.module.css'
 import styles from './RequestDetail.module.css'
-import { demoReviewers, demoUser, formatDate } from '../../features/association/affiliations'
+import { demoUser, formatDate } from '../../features/association/affiliations'
 import type { DemoAction, DemoRequest } from '../../features/association/demo'
 
 const dateFormat = new Intl.DateTimeFormat('es-MX', {
@@ -25,7 +25,11 @@ const dialogTitles = {
   evidence: 'Evidencia de demostración',
 }
 
-export function RequestDetail({ request, onAction }: { request: DemoRequest; onAction: (action: DemoAction) => void }) {
+export function RequestDetail({ request, reviewers, onAction }: {
+  request: DemoRequest
+  reviewers: readonly { id: string; name: string }[]
+  onAction: (action: DemoAction) => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [mode, setMode] = useState<keyof typeof dialogTitles>()
   const [reason, setReason] = useState('')
@@ -34,7 +38,7 @@ export function RequestDetail({ request, onAction }: { request: DemoRequest; onA
   const status = resolution?.result ?? 'Pendiente'
   const field = record?.field ?? request.type.name
   const canReview = !resolution && responsible?.id === demoUser.id
-  const canAssign = !resolution && !responsible
+  const canAssign = !resolution && !responsible && reviewers.length > 0
 
   useEffect(() => {
     if (mode && !dialog.current?.open) dialog.current?.showModal()
@@ -43,7 +47,7 @@ export function RequestDetail({ request, onAction }: { request: DemoRequest; onA
   function open(nextMode: keyof typeof dialogTitles) {
     setMode(nextMode)
     setReason('')
-    setReviewerId(demoUser.id)
+    setReviewerId(reviewers.find(({ id }) => id === demoUser.id)?.id ?? reviewers[0]?.id ?? '')
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -177,7 +181,7 @@ export function RequestDetail({ request, onAction }: { request: DemoRequest; onA
             {mode === 'assign' ? (
               <label>Responsable
                 <select value={reviewerId} onChange={(event) => setReviewerId(event.target.value)}>
-                  {demoReviewers.map(({ id, name }) => <option key={id} value={id}>{name}{id === demoUser.id ? ' (yo)' : ''}</option>)}
+                  {reviewers.map(({ id, name }) => <option key={id} value={id}>{name}{id === demoUser.id ? ' (yo)' : ''}</option>)}
                 </select>
               </label>
             ) : (

@@ -1,0 +1,165 @@
+.drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(100%, 28rem);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: -.5rem 0 2rem #18261e18;
+}
+
+.drawer::backdrop {
+  background: rgb(24 38 30 / 22%);
+}
+
+.form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.header,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: 1rem clamp(.9rem, 3vw, 1.5rem);
+}
+
+.header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.close {
+  padding: .1rem .45rem;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font-size: 1.65rem;
+}
+
+.fields {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  overflow: auto;
+  padding: 1.25rem clamp(.9rem, 3vw, 1.5rem);
+}
+
+.fields > label {
+  display: grid;
+  gap: .35rem;
+  font-weight: 650;
+}
+
+.fields input:not([type="checkbox"]),
+.fields select,
+.phone > span,
+.picker summary {
+  min-width: 0;
+  width: 100%;
+  padding: .55rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+
+.phone {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .45rem;
+}
+
+.ranches {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ranches legend {
+  margin-bottom: .35rem;
+  padding: 0;
+  font-weight: 650;
+}
+
+.picker summary {
+  cursor: pointer;
+}
+
+.options {
+  padding: .5rem 0;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .4rem .15rem;
+  cursor: pointer;
+}
+
+.selection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin: .55rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.selection button {
+  padding: .2rem .55rem;
+  border: 0;
+  border-radius: 4px;
+  background: #eaf0e7;
+  color: var(--green);
+}
+
+.hint,
+.error {
+  font-size: .875rem;
+}
+
+.hint {
+  color: var(--muted);
+}
+
+.error {
+  color: #813a32;
+}
+
+.actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+}
+
+.actions button {
+  padding: .55rem .8rem;
+  border: 1px solid var(--green);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--green);
+  font-weight: 650;
+}
+
+.actions button[type="submit"] {
+  background: var(--green);
+  color: white;
+}

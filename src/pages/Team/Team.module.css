@@ -1,0 +1,112 @@
+.header {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.invite {
+  padding: .55rem .8rem;
+  border: 1px solid var(--green);
+  border-radius: 4px;
+  background: var(--green);
+  color: white;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.invite span {
+  margin-right: .2rem;
+  font-size: 1.15em;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs a {
+  padding: .6rem .35rem;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.tabs a[aria-current] {
+  border-bottom-color: var(--green);
+  color: var(--green);
+  font-weight: 700;
+}
+
+.section {
+  margin-top: 1.25rem;
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: .65rem;
+  margin-bottom: .8rem;
+}
+
+.sectionHeader h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.sectionHeader p,
+.sectionHeader label,
+.feedback {
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.sectionHeader label {
+  display: grid;
+  gap: .35rem;
+  min-width: 10rem;
+}
+
+.feedback {
+  margin-top: .75rem;
+  color: var(--green);
+}
+
+.feedback[role="alert"] {
+  color: #813a32;
+}
+
+.invitationPermissions summary {
+  color: var(--green);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.invitationPermissions ul {
+  min-width: 10rem;
+  margin: .35rem 0 0;
+  padding-left: 1.15rem;
+}
+
+.status {
+  display: inline-block;
+  padding: .2rem .6rem;
+  border-radius: 1rem;
+  background: #eeefec;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.status[data-status="Pendiente"] {
+  background: #fff3d9;
+  color: #735414;
+}
+
+.status[data-status="Activo"],
+.status[data-status="Aceptada"] {
+  background: #eaf0e7;
+  color: var(--green);
+}
