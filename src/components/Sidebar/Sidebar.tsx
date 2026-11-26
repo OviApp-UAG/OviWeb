@@ -9,6 +9,7 @@ const icons = {
   affiliations: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M8 12l3 3 5-6',
   team: 'M4 4h16v16H4z M8 8h1 M12 8h4 M8 12h1 M12 12h4 M8 16h1 M12 16h4',
   history: 'M3 12a9 9 0 1 0 2.6-6.4L3 8 M3 3v5h5 M12 7v5l3 2',
+  data: 'M4 3v17h17 M8 16v-4 M13 16V8 M18 16V5',
   help: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M9.3 9a2.8 2.8 0 0 1 5.4 1c0 1.8-2.7 2.3-2.7 4 M12 17h.01',
   access: 'M14 4h6v16h-6 M3 12h12 M11 8l4 4-4 4',
   profile: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M6 18a6.5 6.5 0 0 1 12 0',
@@ -21,6 +22,7 @@ const navigation = [
   { icon: 'affiliations', label: 'Afiliaciones', href: '#afiliaciones' },
   { icon: 'team', label: 'Equipo', href: '#equipo' },
   { icon: 'history', label: 'Historial', href: '#historial' },
+  { icon: 'data', label: 'Reportes y datos', href: '#datos' },
 ] as const
 
 function Icon({ name }: { name: keyof typeof icons }) {

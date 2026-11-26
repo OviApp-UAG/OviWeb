@@ -1,0 +1,28 @@
+.filters {
+  display: grid;
+  gap: .9rem;
+  padding: clamp(1rem, 3vw, 1.35rem);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: .85rem;
+  align-items: start;
+}
+
+.results {
+  display: grid;
+  gap: .6rem;
+  margin-top: 1.5rem;
+}
+
+.results h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.results > p {
+  color: var(--muted);
+  font-size: .875rem;
+}

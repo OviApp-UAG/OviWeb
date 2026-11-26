@@ -5,6 +5,7 @@ import { Account } from '../pages/Account/Account'
 import { AffiliatedRanches } from '../pages/AffiliatedRanches/AffiliatedRanches'
 import { AffiliationApplications } from '../pages/AffiliationApplications/AffiliationApplications'
 import { AffiliationWithdrawals } from '../pages/AffiliationWithdrawals/AffiliationWithdrawals'
+import { InstitutionalData } from '../pages/InstitutionalData/InstitutionalData'
 import { InstitutionalHistory } from '../pages/InstitutionalHistory/InstitutionalHistory'
 import { RequestDetail } from '../pages/RequestDetail/RequestDetail'
 import { RequestsPage } from '../pages/Requests/RequestsPage'
@@ -12,7 +13,7 @@ import { getSummaryPeriod } from '../features/association/period'
 import { Summary } from '../pages/Summary/Summary'
 import { Team } from '../pages/Team/Team'
 import type { SummaryData } from '../features/association/types'
-import { accessRoutes, accountRoutes } from './routes'
+import { accessRoutes, accountRoutes, dataRoutes } from './routes'
 import styles from './App.module.css'
 
 function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, SummaryData>> }) {
@@ -30,11 +31,12 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
   const historyOpen = hash === '#historial'
   const accessView = accessRoutes[hash as keyof typeof accessRoutes]
   const accountRoute = accountRoutes[hash as keyof typeof accountRoutes]
-  const contentId = accessView ? 'acceso' : accountRoute ? 'cuenta' : detailOpen ? 'solicitud-detalle' :
+  const dataRoute = dataRoutes[hash as keyof typeof dataRoutes]
+  const contentId = accessView ? 'acceso' : accountRoute ? 'cuenta' : dataRoute ? 'datos' : detailOpen ? 'solicitud-detalle' :
     listOpen ? 'solicitudes-lista' : ranchesOpen ? 'ranchos-afiliados' :
       applicationsOpen ? 'afiliaciones-incorporaciones' : withdrawalsOpen ? 'afiliaciones-bajas' :
         teamOpen ? 'equipo' : historyOpen ? 'historial' : 'resumen'
-  const activeSection = accountRoute ? 'account' : inRequests ? 'requests' :
+  const activeSection = accountRoute ? 'account' : dataRoute ? 'data' : inRequests ? 'requests' :
     ranchesOpen ? 'ranches' : inAffiliations ? 'affiliations' : teamOpen ? 'team' : historyOpen ? 'history' : 'summary'
 
   useEffect(() => {
@@ -75,6 +77,7 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
       </div>
       {detailOpen && <RequestDetail />}
       {accountRoute && <Account view={accountRoute.view} />}
+      {dataRoute && <InstitutionalData view={dataRoute.view} />}
     </div>
   )
 }

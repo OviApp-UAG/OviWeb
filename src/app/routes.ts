@@ -18,3 +18,12 @@ export const accountRoutes = {
 } as const
 
 export type AccountView = (typeof accountRoutes)[keyof typeof accountRoutes]['view']
+
+export const dataRoutes = {
+  '#datos': { view: 'indicators', label: 'Indicadores' },
+  '#datos/inventario': { view: 'inventory', label: 'Inventario por corte' },
+  '#datos/exportaciones': { view: 'exports', label: 'Exportaciones' },
+  '#datos/sin-conexion': { view: 'offline', label: 'Consulta sin conexión' },
+} as const
+
+export type DataView = (typeof dataRoutes)[keyof typeof dataRoutes]['view']
