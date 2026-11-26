@@ -76,3 +76,15 @@
   color: var(--muted);
   font-size: .8125rem;
 }
+
+.form input:enabled {
+  background: var(--surface, white);
+  color: var(--text);
+}
+
+.actions button:enabled {
+  border-color: var(--green);
+  background: var(--green);
+  color: white;
+  cursor: pointer;
+}
