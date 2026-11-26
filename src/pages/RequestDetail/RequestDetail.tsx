@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import ui from '../../components/ui/ui.module.css'
 import styles from './RequestDetail.module.css'
-import { demoUser, formatDate } from '../../features/association/affiliations'
-import type { DemoAction, DemoRequest } from '../../features/association/demo'
+import { formatDate } from '../../features/association/affiliations'
+import type { AssociationRequest, RequestAction } from '../../features/association/requests'
 
 const dateFormat = new Intl.DateTimeFormat('es-MX', {
   dateStyle: 'medium', timeZone: 'America/Mexico_City',
@@ -21,24 +21,37 @@ const dialogTitles = {
   assign: 'Asignar responsable',
   approve: 'Aprobar solicitud',
   reject: 'Rechazar solicitud',
-  original: 'Registro original',
-  evidence: 'Evidencia de demostración',
 }
 
-export function RequestDetail({ request, reviewers, onAction }: {
-  request: DemoRequest
-  reviewers: readonly { id: string; name: string }[]
-  onAction: (action: DemoAction) => void
-}) {
+type RequestDetailProps = {
+  request?: AssociationRequest
+  currentUserId?: string
+  reviewers?: readonly { id: string; name: string }[]
+  onAction?: (action: RequestAction) => void
+}
+
+export function RequestDetail({ request, ...props }: RequestDetailProps) {
+  if (!request) {
+    return (
+      <main className={ui.page} id="solicitud-detalle" tabIndex={-1}>
+        <header className={ui.pageHeader}><h1>Solicitud no disponible</h1></header>
+        <a href="#solicitudes">Volver a Solicitudes</a>
+      </main>
+    )
+  }
+  return <RequestDetailContent key={request.id} request={request} {...props} />
+}
+
+function RequestDetailContent({ request, reviewers = [], currentUserId, onAction }: RequestDetailProps & { request: AssociationRequest }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [mode, setMode] = useState<keyof typeof dialogTitles>()
   const [reason, setReason] = useState('')
-  const [reviewerId, setReviewerId] = useState(demoUser.id)
-  const { record, responsible, firstAttendedAt, resolution } = request
+  const [reviewerId, setReviewerId] = useState('')
+  const { record, responsible, firstAttendedAt, resolution, evidence, originalRecordHref } = request
   const status = resolution?.result ?? 'Pendiente'
   const field = record?.field ?? request.type.name
-  const canReview = !resolution && responsible?.id === demoUser.id
-  const canAssign = !resolution && !responsible && reviewers.length > 0
+  const canReview = Boolean(onAction && currentUserId && !resolution && responsible?.id === currentUserId)
+  const canAssign = Boolean(onAction && !resolution && !responsible && reviewers.length > 0)
 
   useEffect(() => {
     if (mode && !dialog.current?.open) dialog.current?.showModal()
@@ -47,11 +60,12 @@ export function RequestDetail({ request, reviewers, onAction }: {
   function open(nextMode: keyof typeof dialogTitles) {
     setMode(nextMode)
     setReason('')
-    setReviewerId(reviewers.find(({ id }) => id === demoUser.id)?.id ?? reviewers[0]?.id ?? '')
+    setReviewerId(reviewers.find(({ id }) => id === currentUserId)?.id ?? reviewers[0]?.id ?? '')
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!onAction) return
     if (mode === 'assign' && canAssign) {
       onAction({ type: 'assign', reviewerId })
     } else if ((mode === 'approve' || mode === 'reject') && canReview && firstAttendedAt && reason.trim()) {
@@ -96,7 +110,7 @@ export function RequestDetail({ request, reviewers, onAction }: {
               </table>
             </div>
             <p className={styles.requestOriginalNote}>
-              {status === 'Aprobada' ? 'La propuesta quedó aprobada en esta sesión.' : 'Se conserva el valor original mientras no se apruebe la solicitud.'}
+              {status === 'Aprobada' ? 'La propuesta quedó aprobada.' : 'Se conserva el valor original mientras no se apruebe la solicitud.'}
             </p>
           </section>
           {record?.reason && (
@@ -108,13 +122,10 @@ export function RequestDetail({ request, reviewers, onAction }: {
           )}
           <section className={`${ui.panel} ${styles.requestCard}`}>
             <h2>Evidencia adjunta</h2>
-            <div className={styles.requestEvidenceRow}>
-              <div>
-                <p>{request.evidence}</p>
-                <p className={styles.requestMuted}>Evidencia de demostración</p>
-              </div>
-              <button className={ui.textAction} type="button" onClick={() => open('evidence')}>Ver evidencia</button>
-            </div>
+            {evidence ? <div className={styles.requestEvidenceRow}>
+              <p>{evidence.name}</p>
+              {evidence.href && <a href={evidence.href}>Ver evidencia</a>}
+            </div> : <p>No hay evidencia adjunta.</p>}
           </section>
         </div>
 
@@ -131,13 +142,13 @@ export function RequestDetail({ request, reviewers, onAction }: {
               )}
               <dt>Rancho</dt><dd>{request.ranch.name}</dd>
             </dl>
-            <button className={ui.textAction} type="button" onClick={() => open('original')}>Ver registro original</button>
+            {originalRecordHref && <a href={originalRecordHref}>Ver registro original</a>}
           </section>
           <section className={`${ui.panel} ${styles.requestCard}`}>
             <h2>Historial de la solicitud</h2>
             <ol className={styles.requestTimeline} aria-live="polite">
               <li><RequestTime value={request.receivedAt} /><p>{request.submittedBy} envió la solicitud.</p></li>
-              <li><RequestTime value={request.receivedAt} /><p>{request.submittedBy} adjuntó evidencia.</p></li>
+              {evidence?.attachedAt && <li><RequestTime value={evidence.attachedAt} /><p>Se adjuntó evidencia.</p></li>}
               {request.assignedAt && responsible && <li><RequestTime value={request.assignedAt} /><p>Solicitud asignada a {responsible.name}.</p></li>}
               {firstAttendedAt && <li><RequestTime value={firstAttendedAt} /><p>Primera atención registrada.</p></li>}
               {request.firstAttentionOverdue && <li className={styles.requestTimelineOverdue}><p>Primera atención vencida</p><p className={styles.requestMuted}>El trámite sigue pendiente.</p></li>}
@@ -157,7 +168,7 @@ export function RequestDetail({ request, reviewers, onAction }: {
           </div>
           <div className={styles.requestDecisionButtons}>
             {canReview && !firstAttendedAt && (
-              <button className={styles.requestPrimary} type="button" onClick={() => onAction({ type: 'attend' })}>Registrar primera atención</button>
+              <button className={styles.requestPrimary} type="button" onClick={() => onAction?.({ type: 'attend' })}>Registrar primera atención</button>
             )}
             {canReview && firstAttendedAt && (
               <>
@@ -171,17 +182,12 @@ export function RequestDetail({ request, reviewers, onAction }: {
 
       <dialog className={styles.requestDialog} ref={dialog} aria-labelledby="request-dialog-title" onClose={() => setMode(undefined)}>
         <h2 id="request-dialog-title">{mode && dialogTitles[mode]}</h2>
-        {mode === 'original' && <p>{field}: <strong>{request.original}</strong></p>}
-        {mode === 'evidence' && <p>{request.evidence}</p>}
-        {(mode === 'original' || mode === 'evidence') && (
-          <form method="dialog"><button className={styles.requestSecondary} type="submit">Cerrar</button></form>
-        )}
-        {(mode === 'assign' || mode === 'approve' || mode === 'reject') && (
+        {mode && (
           <form className={styles.requestResolution} onSubmit={submit}>
             {mode === 'assign' ? (
               <label>Responsable
                 <select value={reviewerId} onChange={(event) => setReviewerId(event.target.value)}>
-                  {reviewers.map(({ id, name }) => <option key={id} value={id}>{name}{id === demoUser.id ? ' (yo)' : ''}</option>)}
+                  {reviewers.map(({ id, name }) => <option key={id} value={id}>{name}{id === currentUserId ? ' (yo)' : ''}</option>)}
                 </select>
               </label>
             ) : (

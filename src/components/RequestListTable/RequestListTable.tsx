@@ -1,4 +1,4 @@
-import type { DemoRequest } from '../../features/association/demo'
+import type { AssociationRequest } from '../../features/association/requests'
 import { requestHref } from '../../features/association/requests'
 import type { PendingRequest } from '../../features/association/types'
 import ui from '../ui/ui.module.css'
@@ -28,7 +28,7 @@ function getAttentionStatus(request: PendingRequest): keyof typeof attentionLabe
   return request.responsible ? 'assigned' : 'unassigned'
 }
 
-type TableRequest = PendingRequest & Pick<DemoRequest, 'resolution'>
+type TableRequest = PendingRequest & Pick<AssociationRequest, 'resolution'>
 
 function RequestRow({ request, onReview, linked }: { request: TableRequest; onReview?: (id: string) => void; linked: boolean }) {
   const attention = getAttentionStatus(request)

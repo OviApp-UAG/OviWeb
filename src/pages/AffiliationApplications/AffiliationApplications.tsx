@@ -8,10 +8,10 @@ export function AffiliationApplications(props: AffiliationQueueData) {
   return (
     <main className={ui.page} id="afiliaciones-incorporaciones" tabIndex={-1}>
       <header className={ui.pageHeader}>
-        <div><h1>Solicitud de incorporación</h1><p>Revisa las solicitudes de afiliación · Datos de demostración</p></div>
+        <div><h1>Solicitud de incorporación</h1><p>Revisa las solicitudes de afiliación</p></div>
       </header>
       <AffiliationQueue {...props} kind="application"
-        renderDetails={({ ranch, receivedAt }) => (
+        renderDetails={({ ranch, receivedAt, acceptedConditions }) => (
           <section className={`${ui.panel} ${styles.details}`}>
             <h2>Datos de la solicitud</h2>
             <dl className={styles.metadata}>
@@ -26,12 +26,12 @@ export function AffiliationApplications(props: AffiliationQueueData) {
               <li>Información de afiliación y registros autorizados.</li>
               <li>Datos del expediente incluidos en el consentimiento.</li>
             </ul>
-            <h3>Condiciones aceptadas por el solicitante</h3>
-            <ul>
-              <li>Aceptó el uso de la información indicada.</li>
-              <li>Reconoció el alcance de la afiliación.</li>
-              <li>Confirmó sus facultades para representar al rancho.</li>
-            </ul>
+            {acceptedConditions?.length ? (
+              <>
+                <h3>Condiciones aceptadas por el solicitante</h3>
+                <ul>{acceptedConditions.map((condition) => <li key={condition}>{condition}</li>)}</ul>
+              </>
+            ) : null}
           </section>
         )} />
     </main>

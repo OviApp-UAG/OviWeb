@@ -3,7 +3,7 @@ import { RanchTable } from '../RanchTable/RanchTable'
 import ui from '../ui/ui.module.css'
 import { formatDate, formatDateTime } from '../../features/association/affiliations'
 import type { AffiliationCase, AffiliationDecision, Animal, Ranch } from '../../features/association/affiliations'
-import type { DemoRequest } from '../../features/association/demo'
+import type { AssociationRequest } from '../../features/association/requests'
 import { requestHref } from '../../features/association/requests'
 import styles from './RanchRecord.module.css'
 
@@ -12,7 +12,7 @@ const inventoryColumns = ['Folio', 'Sexo', 'Raza', 'Etapa', 'Estado', 'Fecha de 
 
 export function RanchRecord({ ranch, withdrawal, withdrawalCase, animals, requests }: {
   ranch: Ranch; withdrawal?: AffiliationDecision; withdrawalCase?: AffiliationCase
-  animals: readonly Animal[]; requests: readonly DemoRequest[]
+  animals: readonly Animal[]; requests: readonly AssociationRequest[]
 }) {
   const [section, setSection] = useState<(typeof sections)[number]>('Inventario')
   const [animalId, setAnimalId] = useState<string>()
@@ -45,14 +45,14 @@ export function RanchRecord({ ranch, withdrawal, withdrawalCase, animals, reques
             <RanchTable label="Inventario compartido" columns={inventoryColumns} rows={animals.map((item) => ({
               id: item.id,
               cells: [<button key="animal" className={ui.textAction} type="button" aria-pressed={animal?.id === item.id} onClick={() => setAnimalId(item.id)}>{item.id}</button>,
-                item.sex, item.breed, item.stage, 'Activo', item.bornAt ? formatDate(item.bornAt) : 'No registrada'],
+                item.sex, item.breed, item.stage, item.status ?? '—', item.bornAt ? formatDate(item.bornAt) : 'No registrada'],
             }))} />
             <div className={styles.cards}>
               {animal && (
                 <section className={styles.note} aria-label="Ficha individual">
                   <h4>Ficha individual · {animal.id}</h4>
                   <p>{animal.sex} · {animal.breed} · {animal.stage}</p>
-                  <p>Madre: {animal.mother ?? 'No compartida'} · Padre: No compartido</p>
+                  <p>Madre: {animal.mother ?? 'No compartida'} · Padre: {animal.father ?? 'No compartido'}</p>
                   {animal.tag && <p>Arete: {animal.tag}</p>}
                   {animal.birthWeight && <p>Peso al nacimiento: {animal.birthWeight}</p>}
                   {animal.birthType && <p>Tipo de parto: {animal.birthType}</p>}
@@ -77,8 +77,7 @@ export function RanchRecord({ ranch, withdrawal, withdrawalCase, animals, reques
               id: request.id,
               cells: [<a key="request" href={requestHref(request.id)}>{request.reference}</a>, request.title, request.resolution?.result ?? 'Pendiente'],
             }))} />
-            {withdrawalCase ? <p>Solicitud de baja recibida el {formatDate(withdrawalCase.receivedAt)}. <a href="#afiliaciones/bajas">Consultar bandeja de bajas</a></p> :
-              <p>Incorporación aceptada el {ranch.affiliationDate ? formatDate(ranch.affiliationDate) : '—'}.</p>}
+            {withdrawalCase && <p>Solicitud de baja recibida el {formatDate(withdrawalCase.receivedAt)}. <a href="#afiliaciones/bajas">Consultar bandeja de bajas</a></p>}
           </>
         )}
         {current === 'Historial de afiliación' && (

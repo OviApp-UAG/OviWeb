@@ -4,7 +4,7 @@ import { RanchRecord } from '../../components/RanchRecord/RanchRecord'
 import ui from '../../components/ui/ui.module.css'
 import { formatDate } from '../../features/association/affiliations'
 import type { AffiliationCase, AffiliationDecision, Animal, Ranch } from '../../features/association/affiliations'
-import type { DemoRequest } from '../../features/association/demo'
+import type { AssociationRequest } from '../../features/association/requests'
 import styles from './AffiliatedRanches.module.css'
 
 const columns = ['Rancho', 'Municipio y estado', 'Responsable del rancho', 'Fecha de afiliación', 'Técnico asignado', 'Estado de afiliación', 'Acción']
@@ -14,7 +14,7 @@ export function AffiliatedRanches({ ranches, decisions, withdrawals, requests, a
   ranches: readonly Ranch[]
   decisions: Readonly<Record<string, AffiliationDecision>>
   withdrawals: readonly AffiliationCase[]
-  requests: readonly DemoRequest[]
+  requests: readonly AssociationRequest[]
   animalsByRanch: Readonly<Record<string, readonly Animal[]>>
 }) {
   const [name, setName] = useState('')
@@ -52,7 +52,6 @@ export function AffiliatedRanches({ ranches, decisions, withdrawals, requests, a
           <h1>Ranchos afiliados</h1>
           <p>Consulta los ranchos vinculados a la asociación y su información compartida.</p>
         </div>
-        <span className={styles.demo}>Datos de demostración</span>
       </header>
       <div className={`${ui.panel} ${styles.filters}`} role="group" aria-label="Filtros de ranchos">
         <label>Nombre<input type="search" placeholder="Buscar rancho" value={name} onChange={(event) => setName(event.target.value)} /></label>

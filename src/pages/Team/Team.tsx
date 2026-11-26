@@ -5,32 +5,31 @@ import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
 import { formatDate } from '../../features/association/affiliations'
 import type { Ranch } from '../../features/association/affiliations'
-import { getDemoTeam, getInvitationStatus, teamPermissionLabels } from '../../features/association/team'
-import type { InvitationAction, MemberAccess, TeamAccess, TeamInvitation } from '../../features/association/team'
+import { teamPermissionLabels } from '../../features/association/team'
+import type { InvitationAction, MemberAccess, TeamInvitation, TeamMember } from '../../features/association/team'
 import styles from './Team.module.css'
 
 function formatPhone(phone: string) {
   return phone.replace(/^(\+52)(\d{2})(\d{4})(\d{4})$/, '$1 $2 $3 $4')
 }
 
-export function Team({ ranches, invitations, access, showInvitations, onInvitationAction, onMemberAccess }: {
+export function Team({ ranches, invitations, members, showInvitations, onInvitationAction, onMemberAccess }: {
   ranches: readonly Ranch[]
   invitations: readonly TeamInvitation[]
-  access: TeamAccess
+  members: readonly TeamMember[]
   showInvitations: boolean
-  onInvitationAction: (action: InvitationAction) => void
-  onMemberAccess: (memberId: string, grant: MemberAccess) => void
+  onInvitationAction?: (action: InvitationAction) => void
+  onMemberAccess?: (memberId: string, grant: MemberAccess) => void
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [memberId, setMemberId] = useState<string>()
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>()
   const [status, setStatus] = useState('Todas')
-  const members = getDemoTeam(ranches, access)
   const selectedMember = members.find(({ id }) => id === memberId)
-  const withStatus = invitations.map((item) => ({ ...item, currentStatus: getInvitationStatus(item) }))
-  const visibleInvitations = withStatus.filter((item) => status === 'Todas' || item.currentStatus === status)
+  const visibleInvitations = invitations.filter((item) => status === 'Todas' || item.status === status)
 
   function handleAction(action: InvitationAction) {
+    if (!onInvitationAction) return
     try {
       onInvitationAction(action)
       const messages = { create: 'Invitación creada.', cancel: 'Invitación cancelada.', resend: 'Invitación reenviada.' }
@@ -45,9 +44,9 @@ export function Team({ ranches, invitations, access, showInvitations, onInvitati
       <header className={`${ui.pageHeader} ${styles.header}`}>
         <div>
           <h1>Equipo y asignaciones</h1>
-          <p>Integrantes, permisos e invitaciones de la asociación · Datos de demostración</p>
+          <p>Integrantes, permisos e invitaciones de la asociación.</p>
         </div>
-        <button className={styles.invite} type="button" aria-haspopup="dialog" onClick={() => {
+        <button className={styles.invite} type="button" aria-haspopup="dialog" disabled={!onInvitationAction} onClick={() => {
           setFeedback(undefined)
           setDrawerOpen(true)
         }}><span aria-hidden="true">+</span> Invitar integrante</button>
@@ -62,7 +61,7 @@ export function Team({ ranches, invitations, access, showInvitations, onInvitati
           <div className={styles.sectionHeader}>
             <div>
               <h2 id="team-invitations-title">Invitaciones</h2>
-              <p>{withStatus.filter((item) => item.currentStatus === 'Pendiente').length} pendientes de aceptación</p>
+              <p>{invitations.filter((item) => item.status === 'Pendiente').length} pendientes de aceptación</p>
             </div>
             <label>Estado
               <select value={status} onChange={(event) => setStatus(event.target.value)}>
@@ -84,10 +83,10 @@ export function Team({ ranches, invitations, access, showInvitations, onInvitati
                   <ul>{item.permissions.map((permission) => <li key={permission}>{teamPermissionLabels[permission]}</li>)}</ul>
                 </details> : 'Sin permisos',
                 formatDate(item.sentAt), formatDate(item.expiresAt),
-                <span key="status" className={styles.status} data-status={item.currentStatus}>{item.currentStatus}</span>,
-                item.currentStatus === 'Pendiente' ? (
+                <span key="status" className={styles.status} data-status={item.status}>{item.status}</span>,
+                onInvitationAction && item.status === 'Pendiente' ? (
                   <button key="cancel" className={ui.textAction} type="button" aria-label={`Cancelar invitación para ${formatPhone(item.phone)}`} onClick={() => handleAction({ type: 'cancel', id: item.id })}>Cancelar</button>
-                ) : item.currentStatus === 'Caducada' ? (
+                ) : onInvitationAction && item.status === 'Caducada' ? (
                   <button key="resend" className={ui.textAction} type="button" aria-label={`Reenviar invitación para ${formatPhone(item.phone)}`} onClick={() => handleAction({ type: 'resend', id: item.id })}>Reenviar</button>
                 ) : '—',
               ],
@@ -100,22 +99,22 @@ export function Team({ ranches, invitations, access, showInvitations, onInvitati
               id: member.id,
               cells: [
                 member.name, member.profile, member.ranches.map(({ name }) => name).join(', ') || 'Sin asignar',
-                <span key="status" className={styles.status} data-status="Activo">Activo</span>,
-                <button key="permissions" type="button" className={ui.textAction} aria-haspopup="dialog"
+                member.status ? <span key="status" className={styles.status} data-status={member.status}>{member.status}</span> : '—',
+                onMemberAccess ? <button key="permissions" type="button" className={ui.textAction} aria-haspopup="dialog"
                   aria-label={`${member.profile === 'Técnico evaluador' ? 'Editar permisos' : 'Ver permisos'} de ${member.name}`} onClick={() => {
                     setFeedback(undefined)
                     setMemberId(member.id)
-                  }}>{member.profile === 'Técnico evaluador' ? 'Editar permisos' : 'Ver permisos'}</button>,
+                  }}>{member.profile === 'Técnico evaluador' ? 'Editar permisos' : 'Ver permisos'}</button> : '—',
               ],
             }))} />
         </section>
       )}
-      {selectedMember && <MemberPermissionsDrawer key={selectedMember.id} member={selectedMember} ranches={ranches}
+      {selectedMember && onMemberAccess && <MemberPermissionsDrawer key={selectedMember.id} member={selectedMember} ranches={ranches}
         onClose={() => setMemberId(undefined)} onSave={(grant) => {
           onMemberAccess(selectedMember.id, grant)
           setFeedback({ text: `Permisos y alcance de ${selectedMember.name} actualizados.` })
         }} />}
-      {drawerOpen && <InviteMemberDrawer ranches={ranches} onClose={() => setDrawerOpen(false)} onInvite={(input) => {
+      {drawerOpen && onInvitationAction && <InviteMemberDrawer ranches={ranches} onClose={() => setDrawerOpen(false)} onInvite={(input) => {
         onInvitationAction({ type: 'create', input })
         setStatus('Todas')
         setDrawerOpen(false)

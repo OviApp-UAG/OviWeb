@@ -9,9 +9,8 @@ import styles from './Summary.module.css'
 
 const periodFormat = new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-export function Summary({ dataByPeriod, isDemo = false, onReview }: {
+export function Summary({ dataByPeriod, onReview }: {
   dataByPeriod?: Readonly<Record<string, SummaryData>>
-  isDemo?: boolean
   onReview?: (id: string) => void
 }) {
   const [currentPeriod] = useState(getSummaryPeriod)
@@ -25,7 +24,7 @@ export function Summary({ dataByPeriod, isDemo = false, onReview }: {
       <header className={ui.pageHeader}>
         <div>
           <h1>Resumen</h1>
-          <p>{isDemo ? 'Asociación Ovina del Valle · Datos de demostración' : 'Solicitudes y expedientes de la asociación.'}</p>
+          <p>Solicitudes y expedientes de la asociación.</p>
         </div>
         <label className={styles.periodFilter}>
           Periodo

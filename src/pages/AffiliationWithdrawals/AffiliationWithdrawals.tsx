@@ -9,7 +9,7 @@ export function AffiliationWithdrawals(props: AffiliationQueueData) {
   return (
     <main className={ui.page} id="afiliaciones-bajas" tabIndex={-1}>
       <header className={ui.pageHeader}>
-        <div><h1>Solicitud de baja</h1><p>Consulta las solicitudes de salida de la asociación · Datos de demostración</p></div>
+        <div><h1>Solicitud de baja</h1><p>Consulta las solicitudes de salida de la asociación</p></div>
       </header>
       <AffiliationQueue {...props} kind="withdrawal"
         renderDetails={({ ranch, receivedAt, deadline, reviewer, followUps }, decision) => (

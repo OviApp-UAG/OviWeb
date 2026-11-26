@@ -12,7 +12,7 @@ const actionLabels: Record<Result, string> = { Aceptada: 'Aceptar', Rechazada: '
 export type AffiliationQueueData = {
   cases: readonly AffiliationCase[]
   decisions: Readonly<Record<string, AffiliationDecision>>
-  onDecision: (id: string, decision: AffiliationDecision) => void
+  onDecision?: (id: string, decision: Omit<AffiliationDecision, 'at'>) => void
 }
 
 export function AffiliationQueue({ kind, cases, decisions, onDecision, renderDetails }: AffiliationQueueData & {
@@ -51,14 +51,14 @@ export function AffiliationQueue({ kind, cases, decisions, onDecision, renderDet
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!selected || decision || !result || !reason.trim()) return
+    if (!onDecision || !selected || decision || !result || !reason.trim()) return
     const followUps: Record<string, Disposition> = {}
     for (const { id } of selected.followUps) {
       const disposition = dispositions[id]
       if (!disposition) return
       followUps[id] = disposition
     }
-    onDecision(selected.id, { result, reason: reason.trim(), at: new Date().toISOString(), followUps })
+    onDecision(selected.id, { result, reason: reason.trim(), followUps })
     setView('resolved')
     close()
     document.getElementById('affiliation-result')?.focus()
@@ -81,14 +81,14 @@ export function AffiliationQueue({ kind, cases, decisions, onDecision, renderDet
           item.ranch.municipality,
           ...(withdrawal ? [item.ranch.affiliationDate ? formatDate(item.ranch.affiliationDate) : '—'] : []),
           formatDate(item.receivedAt),
-          view === 'resolved' ? decisions[item.id].result : (
+          view === 'resolved' ? decisions[item.id].result : onDecision ? (
             <div key="actions" className={styles.actions}>
               <button className={styles.accept} type="button" aria-label={`${withdrawal ? 'Confirmar baja' : 'Aceptar incorporación'} de ${item.ranch.name}`} onClick={() => open(item.id, withdrawal ? 'Baja confirmada' : 'Aceptada')}>
                 {withdrawal ? 'Confirmar baja' : 'Aceptar'}
               </button>
               {!withdrawal && <button className={styles.reject} type="button" aria-label={`Rechazar incorporación de ${item.ranch.name}`} onClick={() => open(item.id, 'Rechazada')}>Rechazar</button>}
             </div>
-          ),
+          ) : '—',
         ],
       }))} />
       <div className={styles.details} id="affiliation-result" tabIndex={-1}>

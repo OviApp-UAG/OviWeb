@@ -16,11 +16,11 @@ const icons = {
 }
 
 const navigation = [
-  { icon: 'requests', label: 'Solicitudes', demoHref: '#solicitudes' },
-  { icon: 'ranches', label: 'Ranchos afiliados', demoHref: '#ranchos-afiliados' },
-  { icon: 'affiliations', label: 'Afiliaciones', demoHref: '#afiliaciones' },
-  { icon: 'team', label: 'Equipo', demoHref: '#equipo' },
-  { icon: 'history', label: 'Historial', demoHref: '#historial' },
+  { icon: 'requests', label: 'Solicitudes', href: '#solicitudes' },
+  { icon: 'ranches', label: 'Ranchos afiliados', href: '#ranchos-afiliados' },
+  { icon: 'affiliations', label: 'Afiliaciones', href: '#afiliaciones' },
+  { icon: 'team', label: 'Equipo', href: '#equipo' },
+  { icon: 'history', label: 'Historial', href: '#historial' },
 ] as const
 
 function Icon({ name }: { name: keyof typeof icons }) {
@@ -31,7 +31,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
   )
 }
 
-export function Sidebar({ demo = false, active = 'summary' }: { demo?: boolean; active?: 'summary' | (typeof navigation)[number]['icon'] }) {
+export function Sidebar({ active = 'summary' }: { active?: 'summary' | (typeof navigation)[number]['icon'] }) {
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
@@ -54,13 +54,9 @@ export function Sidebar({ demo = false, active = 'summary' }: { demo?: boolean; 
             </li>
             {navigation.map((item) => (
               <li key={item.icon}>
-                {demo && 'demoHref' in item ? (
-                  <a className={styles.sidebarItem} href={item.demoHref} aria-current={active === item.icon ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
-                    <Icon name={item.icon} /> {item.label}
-                  </a>
-                ) : (
-                  <button className={styles.sidebarItem} type="button" disabled><Icon name={item.icon} /> {item.label}</button>
-                )}
+                <a className={styles.sidebarItem} href={item.href} aria-current={active === item.icon ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
+                  <Icon name={item.icon} /> {item.label}
+                </a>
               </li>
             ))}
           </ul>
