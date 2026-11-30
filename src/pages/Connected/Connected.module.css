@@ -1,0 +1,12 @@
+.panel { padding: 1.25rem; margin-block: 1rem; }
+.fields { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin-block: 1rem; }
+.fields label { display: grid; gap: .35rem; min-width: 12rem; }
+.fields input, .fields select { padding: .55rem; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text); }
+.fields button, .pager button, .action { padding: .55rem .85rem; border: 1px solid var(--border); border-radius: 4px; color: var(--green); background: var(--surface); cursor: pointer; }
+.fields button:disabled, .pager button:disabled, .action:disabled { cursor: default; opacity: .55; }
+.pager { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; margin-block: 1rem; }
+.error { color: #942c25; }
+.facts { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+.facts div { min-width: 8rem; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: .35rem 0; font-size: 1.1rem; overflow-wrap: anywhere; }
