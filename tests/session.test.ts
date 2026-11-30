@@ -105,6 +105,27 @@ test('partial login requires verification and a successful own-profile reload un
   await client.login('qa', 'password'); assert.equal(client.getSnapshot().phase, 'unverified')
   intercept(async () => ok(user)); await client.reloadUser(); assert.equal(client.getSnapshot().phase, 'authenticated')
 })
+test('server demo policy allows an unverified account without changing its contact flags', async () => {
+  const { client, intercept } = setup()
+  const demo = { ...user, email_verified: false, phone_verified: false, contact_verification_required: false }
+  intercept(async (path) => path === '/auth/login/' || path === '/auth/refresh/' ? ok({ access_token: 'demo', session_id: 'session-a', expires_in: 900, user: demo }) : ok(demo))
+  await client.login('qa', 'password')
+  assert.equal(client.getSnapshot().phase, 'authenticated')
+  assert.equal(client.getSnapshot().user!.email_verified, false)
+  assert.equal(client.getSnapshot().user!.phone_verified, false)
+  await client.reloadUser()
+  assert.equal(client.getSnapshot().phase, 'authenticated')
+  intercept(async () => ok({ ...demo, contact_verification_required: true }))
+  await client.reloadUser()
+  assert.equal(client.getSnapshot().phase, 'unverified')
+})
+test('demo policy preserves idle locking and requires reauthentication after restoration without activity', async () => {
+  const { client, intercept } = setup()
+  const demo = { ...user, email_verified: false, phone_verified: false, contact_verification_required: false }
+  intercept(async (path) => path === '/auth/refresh/' ? ok({ access_token: 'demo', session_id: 'session-a', expires_in: 900, user: demo }) : ok(demo))
+  await client.restore()
+  assert.equal(client.getSnapshot().phase, 'locked')
+})
 test('version conflicts remain visible and are not retried automatically', async () => {
   const { client, intercept } = setup(); await client.login('qa', 'password')
   intercept(async () => new Response(JSON.stringify({ success: false }), { status: 409 }))

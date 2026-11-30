@@ -14,6 +14,10 @@ export function VerificationForm() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   if (!user) return <p>Inicia sesión para verificar un contacto.</p>
+  if (user.contact_verification_required === false) return <>
+    <p>En esta demostración puedes utilizar tu cuenta sin verificar el teléfono ni el correo.</p>
+    <a href="#cuenta">Continuar a mi cuenta</a>
+  </>
   return <>
     {error && <p role="alert" className={styles.registrationError}>{error}</p>}
     {notice && <p role="status" className={styles.registrationHint}>{notice}</p>}

@@ -25,7 +25,7 @@ export function Profile() {
     }}><label>Nombre<input required minLength={2} maxLength={120} value={nombre} onChange={(event) => setNombre(event.target.value)} /></label></PortalForm>
     {message && <p role="status">{message}</p>}{error && <div role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={() => { setBusy(true); void apiSession.reloadUser().then(() => { const current = apiSession.getSnapshot().user; setVersion(current?.version); setNombre(current?.nombre || ''); setError('') }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'No se pudo actualizar.')).finally(() => setBusy(false)) }}>Cargar perfil actual</button></div>}
     <h3>Ámbitos autorizados</h3>{user.memberships.length ? <ul>{user.memberships.map((membership) => <li key={membership.id}>{membership.scope_name} · {membership.profile}</li>)}</ul> : <p>Tu cuenta no tiene membresías activas.</p>}
-    <a href="#acceso/verificacion">Verificar un contacto</a>
+    {user.contact_verification_required !== false && <a href="#acceso/verificacion">Verificar un contacto</a>}
   </div>
 }
 

@@ -11,6 +11,15 @@ Portal de asociación de OviApp. Base inicial con **React 19, TypeScript 7 y Vit
 
 El portal consume los contratos existentes de OviAPI para registro, inicio de sesión WEB, verificación de contactos, perfil y edición del nombre, reautenticación, cierre de sesión y cierre en todos los dispositivos. Consulta ranchos autorizados, animales, inventario por fecha y genealogía; permite aceptar o rechazar invitaciones recibidas con control de versión e idempotencia.
 
+Para la demo se mantiene el registro y puede omitirse la verificación de celular/correo
+configurando `CONTACT_VERIFICATION_REQUIRED=false` **en OviAPI**. La web consulta
+`contact_verification_required` en `/auth/me/`: cuando es `false`, entra al portal sin
+mostrar el formulario de códigos ni el enlace para verificar contactos. Los contactos no
+se presentan como verificados. La pantalla de registro conduce al inicio de sesión y los
+permisos siguen definidos por las membresías reales; una cuenta nueva no obtiene ranchos
+automáticamente. No requiere variables Vite nuevas. Desplegar ambos proyectos antes de
+activar el modo; una API anterior sin ese campo conserva el flujo estricto en la web.
+
 Resumen institucional, solicitudes, afiliaciones, equipo de asociación, historial, indicadores, exportaciones y consulta offline mantienen sus pantallas sin operaciones remotas: sus contratos institucionales aún no están disponibles. La lista de ranchos refleja autorizaciones de la API; no supone que todos estén afiliados. La recuperación, cambio de contraseña/contactos y MFA tampoco se habilitan sin su contrato. La entrega de códigos de verificación requiere un proveedor configurado en OviAPI.
 
 ## Instalar y ejecutar

@@ -24,6 +24,11 @@ export type SessionRuntime = {
 }
 const IDLE_MS = 30 * 60 * 1000
 
+function needsContactVerification(user: OwnUser) {
+  // Old API versions retain the strict behavior. Only the server can opt out.
+  return user.contact_verification_required !== false && !user.phone_verified && !user.email_verified
+}
+
 export class SessionClient {
   private state: SessionState = { phase: 'loading' }
   private listeners = new Set<() => void>()
@@ -88,7 +93,7 @@ export class SessionClient {
     if (interactive) this.runtime.writeActivity(tokens.session_id, this.runtime.now())
     this.lastActivity = interactive ? this.runtime.now() : this.runtime.readActivity(tokens.session_id) || 0
     const phase = this.runtime.now() - this.lastActivity >= IDLE_MS ? 'locked' :
-      !tokens.user.phone_verified && !tokens.user.email_verified ? 'unverified' : 'authenticated'
+      needsContactVerification(tokens.user) ? 'unverified' : 'authenticated'
     this.publish({ phase, user: tokens.user })
   }
   private lockSession(notice?: string) {
@@ -182,7 +187,7 @@ export class SessionClient {
   }
   async reloadUser() {
     const result = await this.request<OwnUser>('/auth/me/')
-    this.publish({ phase: result.data.phone_verified || result.data.email_verified ? 'authenticated' : 'unverified', user: result.data })
+    this.publish({ phase: needsContactVerification(result.data) ? 'unverified' : 'authenticated', user: result.data })
   }
   tick() {
     if ((this.state.phase === 'authenticated' || this.state.phase === 'unverified') && this.runtime.now() - this.lastActivity >= IDLE_MS) this.lockSession()

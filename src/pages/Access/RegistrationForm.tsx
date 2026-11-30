@@ -50,7 +50,8 @@ export function RegistrationForm() {
   if (accountId) {
     return <div className={styles.registrationResult} role="status">
       <strong>Cuenta registrada</strong>
-      <p>Queda pendiente verificar el teléfono y el correo electrónico.</p>
+      <p>Ya puedes iniciar sesión con el correo o teléfono y la contraseña que registraste.</p>
+      <a href="#acceso">Iniciar sesión</a>
       <p>Referencia de la cuenta <code>{accountId}</code></p>
     </div>
   }
