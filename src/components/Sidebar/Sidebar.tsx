@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { apiSession } from '../../api/browserSession'
 import logo from '../../assets/logo.png'
 import styles from './Sidebar.module.css'
 
@@ -18,7 +19,7 @@ const icons = {
 
 const navigation = [
   { icon: 'requests', label: 'Solicitudes', href: '#solicitudes' },
-  { icon: 'ranches', label: 'Ranchos afiliados', href: '#ranchos-afiliados' },
+  { icon: 'ranches', label: 'Ranchos autorizados', href: '#ranchos-afiliados' },
   { icon: 'affiliations', label: 'Afiliaciones', href: '#afiliaciones' },
   { icon: 'team', label: 'Equipo', href: '#equipo' },
   { icon: 'history', label: 'Historial', href: '#historial' },
@@ -35,6 +36,8 @@ function Icon({ name }: { name: keyof typeof icons }) {
 
 export function Sidebar({ active = 'summary' }: { active?: 'summary' | 'account' | (typeof navigation)[number]['icon'] }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const [error, setError] = useState('')
 
   return (
     <aside className={styles.sidebar} aria-label="Barra lateral">
@@ -65,7 +68,8 @@ export function Sidebar({ active = 'summary' }: { active?: 'summary' | 'account'
         </nav>
         <div className={styles.sidebarFooter}>
           <button className={styles.sidebarItem} type="button" disabled><Icon name="help" /> Ayuda</button>
-          <a className={styles.sidebarItem} href="#acceso" onClick={() => setMenuOpen(false)}><Icon name="access" /> Iniciar sesión</a>
+          <button className={styles.sidebarItem} type="button" disabled={closing} onClick={() => { setClosing(true); void apiSession.logout().then(() => { window.location.hash = '#acceso' }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'No se pudo cerrar la sesión.')).finally(() => setClosing(false)) }}><Icon name="access" /> {closing ? 'Cerrando sesión…' : 'Cerrar sesión'}</button>
+          {error && <p role="alert">{error}</p>}
           <a className={`${styles.sidebarItem} ${styles.sidebarProfile}`} href="#cuenta" aria-current={active === 'account' ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
             <Icon name="profile" /> Mi cuenta
           </a>

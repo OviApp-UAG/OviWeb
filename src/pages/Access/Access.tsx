@@ -3,6 +3,8 @@ import logo from '../../assets/logo.png'
 import { PortalForm } from '../../components/PortalForm/PortalForm'
 import ui from '../../components/ui/ui.module.css'
 import { RegistrationForm } from './RegistrationForm'
+import { SessionForm } from './SessionForm'
+import { VerificationForm } from './VerificationForm'
 import styles from './Access.module.css'
 
 const views = {
@@ -26,10 +28,9 @@ export function Access({ view }: { view: AccessView }) {
         </header>
         <div className={styles.content}>
           <h1 id="access-title">{title}</h1>
-          {view === 'register' ? <RegistrationForm /> : <PortalForm key={view} action={action} unavailable={note}>
-            {(view === 'login' || view === 'recover') && <label>Teléfono o correo<input autoComplete="username" /></label>}
-            {(view === 'login' || view === 'reauth') && <label>Contraseña<input type="password" autoComplete="current-password" /></label>}
-            {(view === 'verify' || view === 'recoverConfirm' || view === 'mfa') && (
+          {view === 'register' ? <RegistrationForm /> : view === 'login' || view === 'reauth' ? <SessionForm key={view} reauthenticate={view === 'reauth'} /> : view === 'verify' ? <VerificationForm /> : <PortalForm key={view} action={action} unavailable={note}>
+            {view === 'recover' && <label>Teléfono o correo<input autoComplete="username" /></label>}
+            {(view === 'recoverConfirm' || view === 'mfa') && (
               <label>{view === 'mfa' ? 'Código del autenticador' : 'Código de verificación'}<input inputMode="numeric" autoComplete="one-time-code" /></label>
             )}
             {view === 'recoverConfirm' && <label>Nueva contraseña<input type="password" autoComplete="new-password" minLength={15} maxLength={128} /></label>}
@@ -40,7 +41,6 @@ export function Access({ view }: { view: AccessView }) {
           </nav>
         </div>
       </section>
-      <a className={styles.back} href="#resumen">Volver al portal</a>
     </main>
   )
 }
