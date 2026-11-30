@@ -7,6 +7,8 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:integration": "node --experimental-strip-types --test tests/api.integration.ts",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
