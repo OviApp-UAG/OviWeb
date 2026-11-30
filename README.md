@@ -9,7 +9,9 @@ Portal de asociación de OviApp. Base inicial con **React 19, TypeScript 7 y Vit
 - Configuración pública de API y proxy de desarrollo hacia OviAPI.
 - Dependencias fijadas en package-lock.json para instalación reproducible.
 
-El registro de cuenta consume OviAPI. La carga de datos, las demás operaciones de escritura y el inicio de sesión quedan pendientes de integración. El alcance offline futuro será de consulta de datos descargados, conforme al SRS.
+El portal consume los contratos existentes de OviAPI para registro, inicio de sesión WEB, verificación de contactos, perfil y edición del nombre, reautenticación, cierre de sesión y cierre en todos los dispositivos. Consulta ranchos autorizados, animales, inventario por fecha y genealogía; permite aceptar o rechazar invitaciones recibidas con control de versión e idempotencia.
+
+Resumen institucional, solicitudes, afiliaciones, equipo de asociación, historial, indicadores, exportaciones y consulta offline mantienen sus pantallas sin operaciones remotas: sus contratos institucionales aún no están disponibles. La lista de ranchos refleja autorizaciones de la API; no supone que todos estén afiliados. La recuperación, cambio de contraseña/contactos y MFA tampoco se habilitan sin su contrato. La entrega de códigos de verificación requiere un proveedor configurado en OviAPI.
 
 ## Instalar y ejecutar
 
@@ -29,10 +31,11 @@ Si ya tienes .env, conserva tus valores en lugar de sobrescribirlo. Abre http://
 |---|---|---|
 | VITE_API_BASE_URL | /api | Base pública disponible mediante src/config.ts |
 | VITE_API_PROXY_TARGET | http://127.0.0.1:8000 | Destino del proxy /api del servidor de desarrollo |
+| VITE_CSRF_BOOTSTRAP_URL | /api/csrf/ | Ruta del mismo origen que establece la cookie CSRF |
 | VITE_PRIVACY_NOTICE_VERSION | — | Versión vigente configurada en OviAPI |
 | VITE_PRIVACY_NOTICE_URL | — | URL HTTPS del aviso publicado en entornos compartidos |
 
-El proxy permite consultar OviAPI durante el desarrollo. Con [OviAPI](https://github.com/OviApp-UAG/OviAPI) iniciado, http://127.0.0.1:5173/api/health/ devuelve el estado de la API. Las pantallas se pueden recorrer sin iniciar el backend.
+El proxy permite consultar OviAPI durante el desarrollo. Con [OviAPI](https://github.com/OviApp-UAG/OviAPI) iniciado, http://127.0.0.1:5173/api/health/ devuelve el estado de la API. Para entrar a las consultas se requiere una cuenta con contacto verificado y los permisos correspondientes. Una cuenta sin contacto verificado permanece en la pantalla de verificación.
 
 Para probar el registro en local, inicia OviAPI con PostgreSQL migrado y `PRIVACY_NOTICE_VERSION=dev-provisional-0`. En desarrollo con proxy local, OviWeb usa esa versión por defecto. Abre http://127.0.0.1:5173/#acceso/registro y usa datos ficticios en una base de desarrollo. Una respuesta 201 muestra el identificador de la cuenta creada.
 
@@ -40,21 +43,31 @@ El sitio de pruebas `https://oviweb.onrender.com` muestra el aviso v0.1 antes de
 
 Los valores VITE_* son públicos y pueden quedar incorporados al JavaScript del navegador: no coloques contraseñas, tokens privados ni claves de AWS en ellos. Reinicia Vite tras cambiar .env. Referencia: [variables de entorno de Vite](https://vite.dev/guide/env-and-mode).
 
-El proxy solo existe durante desarrollo. Al publicar, configura una URL HTTPS para la API o una ruta /api en el servidor; el alojamiento de producción no está preparado en este scaffold.
+El proxy de Vite solo existe durante desarrollo. El acceso WEB requiere que portal y API se presenten bajo **el mismo origen HTTPS**, con `/api` dirigido a OviAPI. Una URL de API en otro dominio no es suficiente para la cookie WEB `SameSite=Lax`; el cliente rechaza ese destino antes de enviar credenciales. El alojamiento estático actual necesita ese enrutamiento antes de habilitar login en un entorno compartido.
+
+En desarrollo, `/api/csrf/` se dirige al GET existente `/admin/login/` de Django únicamente para obtener la cookie `csrftoken`; no autentica al administrador. En despliegue debe existir una ruta equivalente (o configurar `VITE_CSRF_BOOTSTRAP_URL` a una ruta del mismo origen que establezca esa cookie). No desactives CSRF ni conviertas la sesión de producto en una sesión administrativa. Conserva `Set-Cookie`, `Authorization` y `X-CSRFToken` en el proxy y configura `CSRF_TRUSTED_ORIGINS` para el origen público. `npm run preview` no incluye estos proxies.
+
+El access token vive solo en memoria; el refresh lo administra OviAPI en una cookie HttpOnly. El almacenamiento local contiene únicamente el UUID del dispositivo y la fecha de actividad confirmada, sin credenciales ni datos del negocio. Las renovaciones se serializan entre pestañas mediante Web Locks; se requiere un navegador moderno en un contexto seguro (localhost o HTTPS). Una renovación de resultado incierto bloquea la sesión y requiere identificación, sin repetir el refresh consumido. La actividad de teclado/puntero confirmada por el servidor mantiene la sesión; consultas y renovaciones en segundo plano no posponen el bloqueo de 30 minutos. El bloqueo conserva formularios montados, oculta el contenido y vuelve a consultar sus datos después de reautenticar.
 
 ## Comprobaciones y build
 
 ```powershell
+npm test
 npm run lint
 npm run build
 npm run preview
 ```
 
-lint revisa el código y build comprueba TypeScript y genera dist. preview permite revisar el build localmente; no sustituye un servidor de producción. La base no incorpora todavía una suite de pruebas de negocio.
+lint revisa el código y build comprueba TypeScript y genera dist. preview permite revisar el build localmente; no sustituye un servidor de producción. `npm test` verifica el cliente de sesión, concurrencia, respuestas tardías, conflictos, actividad e inactividad con Node (sin dependencias adicionales).
+
+`npm run test:integration` prueba el cliente contra Vite, Django y PostgreSQL reales. Es optativo y **modifica datos**: úsalo exclusivamente con una base local temporal, migrada, y una cuenta sintética `@example.invalid`, con un rancho cuyo nombre contenga `QA`, al menos un animal y una invitación pendiente a otro rancho. La cuenta debe tener permisos de consulta y edición de su perfil. Configura `OVI_WEB_TEST_IDENTIFIER` y `OVI_WEB_TEST_PASSWORD` solo en el proceso de prueba; `OVI_WEB_TEST_ORIGIN` usa `http://127.0.0.1:5173` por defecto y rechaza hosts externos. La prueba restaura el nombre y acepta la invitación, por lo que cada repetición necesita otra invitación pendiente. No usa la base de desarrollo habitual ni crea fixtures automáticamente.
 
 ## Estructura
 
 ```text
+src/api/                   Cliente HTTP, sesión WEB y consultas protegidas
+src/pages/Connected/       Ranchos, inventario, genealogía y acciones de cuenta
+tests/                     Pruebas de sesión e integración HTTP
 src/app/                   Navegación y estructura general del portal
 src/pages/Summary/         Pantalla Resumen
 src/pages/Requests/        Lista de solicitudes
