@@ -1,0 +1,215 @@
+import type { ApiResult, OwnUser, SessionTokens } from './types.ts'
+
+export class ApiError extends Error {
+  status: number
+  code?: string
+  constructor(status: number, message: string, code?: string) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+export type SessionState = { phase: 'loading' | 'guest' | 'authenticated' | 'unverified' | 'locked'; user?: OwnUser; notice?: string; generation?: number }
+type RequestOptions = { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; signal?: AbortSignal }
+export type SessionRuntime = {
+  fetcher: typeof fetch
+  lock: <T>(work: () => Promise<T>) => Promise<T>
+  csrf: () => Promise<string>
+  deviceId: () => string
+  now: () => number
+  readActivity: (sessionId: string) => number | undefined
+  writeActivity: (sessionId: string, at: number) => void
+  notify: (event: { type: 'login' | 'logout' | 'activity'; sessionId?: string; at?: number }) => void
+}
+const IDLE_MS = 30 * 60 * 1000
+
+export class SessionClient {
+  private state: SessionState = { phase: 'loading' }
+  private listeners = new Set<() => void>()
+  private accessToken?: string
+  private expiresAt = 0
+  private sessionId?: string
+  private lastActivity = 0
+  private activityAttempt = 0
+  private epoch = 0
+  private startup?: Promise<void>
+  private refreshing?: Promise<void>
+  private base: string
+  private runtime: SessionRuntime
+  constructor(base: string, runtime: SessionRuntime) { this.base = base; this.runtime = runtime }
+  getSnapshot = () => this.state
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
+  private publish(next: SessionState) {
+    this.state = { ...next, generation: this.epoch }
+    this.listeners.forEach((listener) => listener())
+  }
+  private async send<T>(path: string, options: RequestOptions = {}, token?: string): Promise<ApiResult<T>> {
+    const method = options.method || 'GET'
+    const headers = new Headers({ Accept: 'application/json' })
+    if (token) headers.set('Authorization', `Bearer ${token}`)
+    if (method !== 'GET') headers.set('X-CSRFToken', await this.runtime.csrf())
+    if (options.body !== undefined) headers.set('Content-Type', 'application/json')
+    let response: Response
+    try {
+      response = await this.runtime.fetcher(`${this.base}${path}`, {
+        method, headers, credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: options.signal,
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      })
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') throw error
+      throw new ApiError(0, 'No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.')
+    }
+    if (response.status === 204 && response.ok) return { data: undefined as T, meta: {} }
+    const result = await response.json().catch(() => null)
+    if (!response.ok || result?.success !== true || !Object.hasOwn(result, 'data')) {
+      const messages: Record<number, string> = {
+        401: 'Tu sesión necesita confirmación. Vuelve a identificarte.',
+        403: 'No tienes permiso para realizar esta acción.',
+        404: 'La información no está disponible para tu cuenta.',
+        409: 'La información cambió. Actualiza la consulta antes de continuar.',
+        429: 'Hubo demasiados intentos. Espera antes de volver a intentar.',
+      }
+      throw new ApiError(response.status, messages[response.status] ||
+        (response.status >= 500 ? 'El servicio no está disponible en este momento.' : result?.error?.message || 'No se pudo completar la solicitud.'), result?.error?.code)
+    }
+    return { data: result.data as T, meta: result.meta || {} }
+  }
+  private adopt(tokens: SessionTokens, interactive: boolean) {
+    if (!tokens?.access_token || !tokens.session_id || !tokens.user?.id || !Number.isFinite(tokens.expires_in)) {
+      throw new ApiError(502, 'No se pudo comprobar la sesión recibida.')
+    }
+    this.accessToken = tokens.access_token
+    this.expiresAt = this.runtime.now() + tokens.expires_in * 1000
+    this.sessionId = tokens.session_id
+    if (interactive) this.runtime.writeActivity(tokens.session_id, this.runtime.now())
+    this.lastActivity = interactive ? this.runtime.now() : this.runtime.readActivity(tokens.session_id) || 0
+    const phase = this.runtime.now() - this.lastActivity >= IDLE_MS ? 'locked' :
+      !tokens.user.phone_verified && !tokens.user.email_verified ? 'unverified' : 'authenticated'
+    this.publish({ phase, user: tokens.user })
+  }
+  private lockSession(notice?: string) {
+    this.epoch++
+    this.publish({ phase: this.state.user ? 'locked' : 'guest', user: this.state.user, notice })
+  }
+  private clear(notice?: string) {
+    this.epoch++
+    this.accessToken = undefined
+    this.sessionId = undefined
+    this.publish({ phase: 'guest', notice })
+  }
+  private async refreshInside() {
+    const epoch = this.epoch
+    const result = await this.send<SessionTokens>('/auth/refresh/', { method: 'POST', body: {} })
+    const profile = await this.send<OwnUser>('/auth/me/', {}, result.data.access_token)
+    if (epoch !== this.epoch) throw new ApiError(401, 'La sesión cambió. Vuelve a intentar.')
+    this.adopt({ ...result.data, user: profile.data }, false)
+  }
+  private refresh() {
+    if (this.accessToken && this.expiresAt - this.runtime.now() > 30_000) return Promise.resolve()
+    if (!this.refreshing) {
+      const epoch = this.epoch
+      this.refreshing = this.runtime.lock(async () => {
+        // Recheck after waiting for another tab or request; never retry a consumed credential.
+        if (this.accessToken && this.expiresAt - this.runtime.now() > 30_000) return
+        await this.refreshInside()
+      }).catch((error: unknown) => {
+        if (epoch === this.epoch) this.lockSession('No se pudo confirmar la renovación. Vuelve a identificarte para continuar.')
+        throw error
+      }).finally(() => { this.refreshing = undefined })
+    }
+    return this.refreshing
+  }
+  restore() {
+    if (!this.startup) {
+      const epoch = this.epoch
+      this.startup = this.refresh().catch((error: unknown) => {
+        if (epoch === this.epoch || this.state.phase === 'guest') this.clear(error instanceof ApiError && error.status === 401 ? undefined : 'No se pudo comprobar una sesión anterior. Puedes intentar iniciar sesión.')
+      })
+    }
+    return this.startup
+  }
+  async login(identifier: string, password: string) {
+    const epoch = ++this.epoch
+    await this.runtime.lock(async () => {
+      const result = await this.send<SessionTokens>('/auth/login/', { method: 'POST', body: {
+        identifier, password, client_type: 'WEB', device_id: this.runtime.deviceId(), device_name: 'Portal web',
+      } })
+      const profile = await this.send<OwnUser>('/auth/me/', {}, result.data.access_token)
+      if (epoch !== this.epoch) throw new ApiError(401, 'La sesión cambió. Vuelve a intentar.')
+      this.adopt({ ...result.data, user: profile.data }, true)
+      this.runtime.notify({ type: 'login', sessionId: this.sessionId })
+    })
+  }
+  async reauthenticate(password: string) {
+    const epoch = this.epoch
+    await this.runtime.lock(async () => {
+      await this.send('/auth/reauthenticate/', { method: 'POST', body: { password } }, this.accessToken)
+      if (epoch !== this.epoch) throw new ApiError(401, 'La sesión cambió. Vuelve a intentar.')
+      if (this.sessionId) this.runtime.writeActivity(this.sessionId, this.runtime.now())
+      try { await this.refreshInside() } catch (error) { this.lockSession(); throw error }
+      this.runtime.notify({ type: 'activity', sessionId: this.sessionId, at: this.lastActivity })
+    })
+  }
+  async logout(all = false) {
+    try {
+      await this.runtime.lock(() => this.send(all ? '/auth/logout-all/' : '/auth/logout/', { method: 'POST', body: {} }, this.accessToken))
+      this.clear()
+      this.runtime.notify({ type: 'logout' })
+    } catch (error) {
+      this.lockSession('No se pudo confirmar el cierre. Intenta cerrar la sesión nuevamente.')
+      throw error
+    }
+  }
+  async request<T>(path: string, options: RequestOptions = {}): Promise<ApiResult<T>> {
+    this.tick()
+    if (this.state.phase !== 'authenticated' && this.state.phase !== 'unverified') throw new ApiError(401, 'Confirma tu sesión para continuar.')
+    const epoch = this.epoch
+    try {
+      await this.refresh()
+      if (epoch !== this.epoch) throw new ApiError(401, 'La sesión cambió.')
+      if (this.getSnapshot().phase === 'locked') throw new ApiError(401, 'Confirma tu sesión para continuar.')
+      const result = await this.send<T>(path, options, this.accessToken)
+      if (epoch !== this.epoch) throw new ApiError(401, 'La sesión cambió.')
+      return result
+    } catch (error) {
+      if (epoch === this.epoch && error instanceof ApiError && error.status === 401) this.lockSession()
+      throw error
+    }
+  }
+  async reloadUser() {
+    const result = await this.request<OwnUser>('/auth/me/')
+    this.publish({ phase: result.data.phone_verified || result.data.email_verified ? 'authenticated' : 'unverified', user: result.data })
+  }
+  tick() {
+    if ((this.state.phase === 'authenticated' || this.state.phase === 'unverified') && this.runtime.now() - this.lastActivity >= IDLE_MS) this.lockSession()
+  }
+  async userActivity() {
+    this.tick()
+    if (this.state.phase !== 'authenticated' || this.runtime.now() - this.activityAttempt < 60_000) return
+    this.activityAttempt = this.runtime.now()
+    try {
+      await this.request('/auth/activity/', { method: 'POST', body: {} })
+      if (this.sessionId && this.state.phase === 'authenticated') {
+        this.lastActivity = this.runtime.now()
+        this.runtime.writeActivity(this.sessionId, this.lastActivity)
+        this.runtime.notify({ type: 'activity', sessionId: this.sessionId, at: this.lastActivity })
+      }
+    } catch { /* Keep the original inactivity deadline on errors; never simulate a successful heartbeat. */ }
+  }
+  receive(event: { type: string; sessionId?: string; at?: number }) {
+    if (event.type === 'logout') this.clear('La sesión se cerró en otra pestaña.')
+    if (event.type === 'login') {
+      this.clear()
+      this.publish({ phase: 'loading' })
+      this.startup = undefined
+      void this.restore()
+    }
+    if (event.type === 'activity' && event.sessionId === this.sessionId && typeof event.at === 'number') {
+      this.lastActivity = this.runtime.readActivity(this.sessionId!) || this.lastActivity
+    }
+  }
+}

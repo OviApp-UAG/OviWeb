@@ -20,6 +20,12 @@ export default defineConfig(({ command, mode }) => {
       port: 5173,
       strictPort: true,
       proxy: {
+        // Reuse Django's existing CSRF-cookie bootstrap without adding a backend endpoint.
+        '/api/csrf/': {
+          target: apiTarget,
+          changeOrigin: true,
+          rewrite: () => '/admin/login/',
+        },
         '/api': {
           target: apiTarget,
           changeOrigin: true,
