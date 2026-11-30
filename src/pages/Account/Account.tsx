@@ -1,3 +1,4 @@
+import { Profile, Sessions, Invitations } from '../Connected/AccountActions'
 import { accountRoutes } from '../../app/routes'
 import type { AccountView } from '../../app/routes'
 import { PortalForm } from '../../components/PortalForm/PortalForm'
@@ -16,47 +17,31 @@ export function Account({ view }: { view: AccountView }) {
           <a key={href} href={href} aria-current={view === item.view ? 'page' : undefined}>{item.label}</a>
         ))}
       </nav>
-      {view === 'profile' && <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="profile-title">
-        <h2 id="profile-title">Perfil institucional</h2>
-        <dl className={styles.profile}>
-          {['Nombre', 'Correo electrónico', 'Teléfono', 'Asociación', 'Perfil y ámbito'].map((label) => (
-            <div key={label}><dt>{label}</dt><dd>—</dd></div>
-          ))}
-        </dl>
-        <a href="#acceso">Ir al inicio de sesión</a>
-      </section>}
+      {view === 'profile' && <Profile />}
       {view === 'security' && <div className={styles.grid}>
         <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="password-title">
           <h2 id="password-title">Cambiar contraseña</h2>
-          <PortalForm action="Guardar contraseña" unavailable="Se requiere una sesión con autenticación reciente.">
+          <PortalForm action="Guardar contraseña" unavailable="El cambio de contraseña todavía no está disponible en este portal.">
             <label>Contraseña actual<input type="password" autoComplete="current-password" /></label>
             <label>Nueva contraseña<input type="password" autoComplete="new-password" minLength={15} maxLength={128} /></label>
           </PortalForm>
         </section>
         <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="contact-title">
           <h2 id="contact-title">Cambiar datos de contacto</h2>
-          <PortalForm action="Solicitar cambio" unavailable="El cambio se confirma mediante verificación del nuevo contacto.">
+          <PortalForm action="Solicitar cambio" unavailable="El cambio de contacto todavía no está disponible en este portal.">
             <label>Contacto<select><option>Correo electrónico</option><option>Teléfono</option></select></label>
             <label>Nuevo correo o teléfono<input /></label>
           </PortalForm>
         </section>
         <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="mfa-title">
           <h2 id="mfa-title">Autenticador</h2>
-          <PortalForm action="Configurar segundo factor" unavailable="Se requiere una sesión e identidad verificada.">
+          <PortalForm action="Configurar segundo factor" unavailable="La configuración del autenticador todavía no está disponible.">
             <label>Código del autenticador<input inputMode="numeric" autoComplete="one-time-code" /></label>
           </PortalForm>
         </section>
-        <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="sessions-title">
-          <h2 id="sessions-title">Sesiones</h2>
-          <p>El cierre de todas las sesiones requiere autenticación reciente.</p>
-          <a href="#acceso/confirmar-sesion">Confirmar sesión</a>
-          <button type="button" className={ui.textAction} disabled>Cerrar todas las sesiones</button>
-        </section>
+        <Sessions />
       </div>}
-      {view === 'invitations' && <section className={styles.wide} aria-labelledby="received-invitations-title">
-        <h2 id="received-invitations-title">Invitaciones recibidas</h2>
-        <RanchTable label="Invitaciones institucionales recibidas" columns={['Asociación', 'Perfil ofrecido', 'Vigencia', 'Estado', 'Acción']} rows={[]} />
-      </section>}
+      {view === 'invitations' && <Invitations />}
       {view === 'privacy' && <div className={styles.grid}>
         <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="notice-title">
           <h2 id="notice-title">Aviso de privacidad</h2>
