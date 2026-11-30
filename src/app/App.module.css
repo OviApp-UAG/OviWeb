@@ -3,6 +3,10 @@
   grid-template-columns: clamp(11.25rem, 17vw, 14.25rem) minmax(0, 1fr);
   min-height: 100svh;
 }
+.protected[hidden] { display: none; }
+.content { min-width: 0; }
+.availability { margin: 1rem 2rem 0; color: var(--muted); }
+.loading { padding: 2rem; }
 
 .portalView:not([hidden]) {
   display: contents;

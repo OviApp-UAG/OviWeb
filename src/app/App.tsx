@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Sidebar } from '../components/Sidebar/Sidebar'
 import { Access } from '../pages/Access/Access'
 import { Account } from '../pages/Account/Account'
-import { AffiliatedRanches } from '../pages/AffiliatedRanches/AffiliatedRanches'
+import { RanchesPage } from '../pages/Connected/RanchesPage'
+import { useSession, useSessionLifecycle } from '../api/useSession'
+import { apiSession } from '../api/browserSession'
 import { AffiliationApplications } from '../pages/AffiliationApplications/AffiliationApplications'
 import { AffiliationWithdrawals } from '../pages/AffiliationWithdrawals/AffiliationWithdrawals'
 import { DuplicateReviews } from '../pages/DuplicateReviews/DuplicateReviews'
@@ -18,9 +20,8 @@ import type { SummaryData } from '../features/association/types'
 import { accessRoutes, accountRoutes, dataRoutes } from './routes'
 import styles from './App.module.css'
 
-function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, SummaryData>> }) {
+function ProtectedPortal({ hash, summaryByPeriod }: { hash: string } & { summaryByPeriod?: Readonly<Record<string, SummaryData>> }) {
   const [period] = useState(getSummaryPeriod)
-  const [hash, setHash] = useState(() => window.location.hash)
   const duplicatesOpen = hash === '#solicitudes/duplicados'
   const detailOpen = hash.startsWith('#solicitudes/') && !duplicatesOpen
   const listOpen = hash === '#solicitudes'
@@ -43,11 +44,6 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
   const activeSection = accountRoute ? 'account' : dataRoute ? 'data' : inRequests ? 'requests' :
     ranchesOpen || archiveOpen ? 'ranches' : inAffiliations ? 'affiliations' : teamOpen ? 'team' : historyOpen ? 'history' : 'summary'
 
-  useEffect(() => {
-    const updateHash = () => setHash(window.location.hash)
-    window.addEventListener('hashchange', updateHash)
-    return () => window.removeEventListener('hashchange', updateHash)
-  }, [])
 
   useEffect(() => {
     if (!hash) return
@@ -66,13 +62,15 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
         target?.scrollIntoView()
       }}>Ir al contenido</a>
       {accessView ? <Access view={accessView} /> : <Sidebar active={activeSection} />}
+      <div className={styles.content}>
+      {!ranchesOpen && !accountRoute && dataRoute?.view !== 'inventory' && <p className={styles.availability} role="status">Esta sección todavía no está conectada a un servicio disponible. Puedes consultar tus ranchos, inventario y cuenta.</p>}
       <div className={styles.portalView} hidden={contentId !== 'resumen'}>
         <Summary dataByPeriod={summaryByPeriod} />
       </div>
       <div className={styles.portalView} hidden={!listOpen}>
         <RequestsPage requests={[]} initialPeriod={period} />
       </div>
-      {ranchesOpen && <AffiliatedRanches ranches={[]} decisions={{}} withdrawals={[]} requests={[]} animalsByRanch={{}} />}
+      {ranchesOpen && <RanchesPage />}
       {archiveOpen && <InstitutionalArchive />}
       {applicationsOpen && <AffiliationApplications cases={[]} decisions={{}} />}
       {withdrawalsOpen && <AffiliationWithdrawals cases={[]} decisions={{}} />}
@@ -83,9 +81,32 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
       {detailOpen && <RequestDetail />}
       {duplicatesOpen && <DuplicateReviews />}
       {accountRoute && <Account view={accountRoute.view} />}
-      {dataRoute && <InstitutionalData view={dataRoute.view} />}
+      {dataRoute && (dataRoute.view === 'inventory' ? <RanchesPage inventory /> : <InstitutionalData view={dataRoute.view} />)}
+      </div>
     </div>
   )
 }
 
+function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, SummaryData>> }) {
+  useSessionLifecycle()
+  const session = useSession()
+  const [hash, setHash] = useState(() => window.location.hash)
+  const [protectedHash, setProtectedHash] = useState(hash)
+  useEffect(() => {
+    const change = () => { const next = window.location.hash; setHash(next); if (apiSession.getSnapshot().phase === 'authenticated' && !accessRoutes[next as keyof typeof accessRoutes]) setProtectedHash(next) }
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
+  const accessView = accessRoutes[hash as keyof typeof accessRoutes]
+  if (session.phase === 'loading') return <main className={styles.loading} role="status">Comprobando sesión…</main>
+  if (session.phase === 'guest') return <Access key={accessView || 'login'} view={accessView === 'verify' || accessView === 'reauth' ? 'login' : accessView || 'login'} />
+  if (session.phase === 'unverified') return <Access view="verify" />
+  const blocked = session.phase === 'locked'
+  return <>
+    {(blocked || accessView) && <Access key={blocked && accessView !== 'login' ? 'locked' : accessView} view={blocked ? accessView === 'login' ? 'login' : 'reauth' : accessView || 'login'} />}
+    <div className={styles.protected} hidden={blocked || Boolean(accessView)} inert={blocked || Boolean(accessView)} key={session.user?.id}>
+      <ProtectedPortal hash={blocked || accessView ? protectedHash : hash} summaryByPeriod={summaryByPeriod} />
+    </div>
+  </>
+}
 export default App
