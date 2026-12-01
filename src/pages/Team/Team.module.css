@@ -4,6 +4,10 @@
   margin-bottom: 1rem;
 }
 
+.section > .invite {
+  margin-bottom: .8rem;
+}
+
 .invite {
   padding: .55rem .8rem;
   border: 1px solid var(--green);
@@ -115,4 +119,42 @@
 .status[data-status="Aceptada"] {
   background: #eaf0e7;
   color: var(--green);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+
+.reference {
+  overflow-wrap: anywhere;
+}
+
+.operationFields,
+.operationFields > label {
+  display: grid;
+  gap: .6rem;
+}
+
+.operationFields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ranchFields {
+  display: grid;
+  gap: .45rem;
+  min-width: 0;
+  max-height: 18rem;
+  overflow: auto;
+}
+
+.ranchFields .ranchOption {
+  display: flex;
+  align-items: flex-start;
+  gap: .4rem;
+  overflow-wrap: anywhere;
 }
