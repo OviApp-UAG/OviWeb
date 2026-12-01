@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { apiSession } from '../../api/browserSession'
 import logo from '../../assets/logo.png'
 import type { Membership } from '../../api/types'
-import type { Workspace } from '../../app/workspace'
-import { canReviewRanchCaptures, canReviewRecords, canViewOwnAffiliations, hasGrant, reportEntry } from '../../app/workspace'
+import { canReviewRecords, hasGrant } from '../../app/workspace'
 import styles from './Sidebar.module.css'
 
 const icons = {
@@ -14,38 +13,20 @@ const icons = {
   team: 'M4 4h16v16H4z M8 8h1 M12 8h4 M8 12h1 M12 12h4 M8 16h1 M12 16h4',
   history: 'M3 12a9 9 0 1 0 2.6-6.4L3 8 M3 3v5h5 M12 7v5l3 2',
   data: 'M4 3v17h17 M8 16v-4 M13 16V8 M18 16V5',
+  help: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M9.3 9a2.8 2.8 0 0 1 5.4 1c0 1.8-2.7 2.3-2.7 4 M12 17h.01',
   access: 'M14 4h6v16h-6 M3 12h12 M11 8l4 4-4 4',
   profile: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M6 18a6.5 6.5 0 0 1 12 0',
   menu: 'M4 6h16 M4 12h16 M4 18h16',
 }
 
-type Section = 'summary' | 'ranches' | 'requests' | 'affiliations' | 'team' | 'history' | 'data' | 'inventory' | 'sync' | 'account'
-type NavItem = { section: Section; icon: keyof typeof icons; label: string; href: string; visible?: boolean }
-
-function workspaceNavigation(workspace: Workspace, association: Membership | undefined, ranches: readonly Membership[]): NavItem[] {
-  const canResolveAffiliations = hasGrant(association, 'affiliation.resolve')
-  const canReadShared = hasGrant(association, 'affiliation.read_shared')
-  const ranchCan = (grant: string) => ranches.some((ranch) => hasGrant(ranch, grant))
-  const reports = reportEntry(workspace, workspace === 'producer' ? ranches : association ? [association] : [])
-  if (workspace === 'producer') return [
-    { section: 'summary', icon: 'summary', label: 'Inicio', href: '#mi-rancho' },
-    { section: 'ranches', icon: 'ranches', label: 'Mis ranchos', href: '#ranchos-propios' },
-    { section: 'inventory', icon: 'affiliations', label: 'Mis animales', href: '#datos/inventario', visible: ranchCan('animal.read') },
-    { section: 'affiliations', icon: 'requests', label: 'Mis afiliaciones', href: '#afiliaciones/propias', visible: ranches.some(canViewOwnAffiliations) },
-    { section: 'sync', icon: 'history', label: 'Capturas por revisar', href: '#solicitudes/sincronizacion', visible: ranches.some(canReviewRanchCaptures) },
-    ...(reports ? [{ section: 'data', icon: 'data', label: 'Reportes y datos', href: reports } as const] : []),
-  ]
-  return [
-    { section: 'summary', icon: 'summary', label: 'Inicio', href: '#resumen' },
-    { section: 'ranches', icon: 'ranches', label: 'Ranchos afiliados', href: '#ranchos-afiliados', visible: canReadShared },
-    { section: 'requests', icon: 'requests', label: 'Solicitudes', href: canResolveAffiliations ? '#solicitudes' : '#solicitudes/correcciones',
-      visible: canResolveAffiliations || canReviewRecords(association) },
-    { section: 'team', icon: 'team', label: 'Equipo', href: hasGrant(association, 'vinculo.read') ? '#equipo' : '#equipo/invitaciones',
-      visible: association?.profile === 'ASSOCIATION_ADMIN' && (hasGrant(association, 'vinculo.read') || hasGrant(association, 'vinculo.manage_institutional_members')) },
-    { section: 'history', icon: 'history', label: 'Historial', href: '#historial', visible: canReadShared },
-    ...(reports ? [{ section: 'data', icon: 'data', label: 'Reportes y datos', href: reports } as const] : []),
-  ]
-}
+const navigation = [
+  { icon: 'requests', label: 'Solicitudes', href: '#solicitudes' },
+  { icon: 'ranches', label: 'Ranchos afiliados', href: '#ranchos-afiliados' },
+  { icon: 'affiliations', label: 'Afiliaciones', href: '#afiliaciones' },
+  { icon: 'team', label: 'Equipo', href: '#equipo' },
+  { icon: 'history', label: 'Historial', href: '#historial' },
+  { icon: 'data', label: 'Reportes y datos', href: '#datos' },
+] as const
 
 function Icon({ name }: { name: keyof typeof icons }) {
   return (
@@ -55,25 +36,40 @@ function Icon({ name }: { name: keyof typeof icons }) {
   )
 }
 
-export function Sidebar({ active = 'summary', workspace, name, associationMembership, ranchMemberships }: {
-  active?: Section
-  workspace: Workspace
-  name?: string
-  associationMembership?: Membership
-  ranchMemberships: readonly Membership[]
+export function Sidebar({ active = 'summary', membership }: {
+  active?: 'summary' | 'account' | (typeof navigation)[number]['icon']
+  membership?: Membership
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [closing, setClosing] = useState(false)
   const [error, setError] = useState('')
-  const navigation = workspaceNavigation(workspace, associationMembership, ranchMemberships)
-  const current = workspace === 'association' && active === 'affiliations' ? 'requests' : active
+  const readShared = hasGrant(membership, 'affiliation.read_shared')
+  const readArchive = hasGrant(membership, 'affiliation.read_frozen_archive')
+  const resolveAffiliation = hasGrant(membership, 'affiliation.resolve')
+  const readTeam = hasGrant(membership, 'vinculo.read')
+  const manageTeam = hasGrant(membership, 'vinculo.manage_institutional_members')
+  const indicators = hasGrant(membership, 'animal.read') || hasGrant(membership, 'finance.view')
+  const exports = hasGrant(membership, 'export.read_allowed')
+  const visible = {
+    requests: resolveAffiliation || canReviewRecords(membership),
+    ranches: readShared || readArchive,
+    affiliations: resolveAffiliation,
+    team: membership?.profile === 'ASSOCIATION_ADMIN' && (readTeam || manageTeam),
+    history: readShared,
+    data: readShared && (indicators || exports),
+  }
+  const destinations = {
+    requests: resolveAffiliation ? '#solicitudes' : '#solicitudes/correcciones',
+    ranches: readShared ? '#ranchos-afiliados' : '#ranchos-afiliados/archivo',
+    team: readTeam ? '#equipo' : '#equipo/invitaciones',
+    data: indicators ? '#datos' : '#datos/exportaciones',
+  }
 
   return (
     <aside className={styles.sidebar} aria-label="Barra lateral">
       <div className={styles.sidebarBrand}>
-        <a className={styles.brandLink} href={navigation[0].href} onClick={() => setMenuOpen(false)}>
-          <img src={logo} alt="" width="40" height="40" />
-          OviApp
+        <a href="#resumen" aria-label="OviApp, ir al Resumen" onClick={() => setMenuOpen(false)}>
+          <img src={logo} alt="" width="50" height="50" />
         </a>
         <button className={styles.menuToggle} type="button" aria-label="Menú principal" aria-expanded={menuOpen} aria-controls="sidebar-content" onClick={() => setMenuOpen(!menuOpen)}>
           <Icon name="menu" />
@@ -82,9 +78,15 @@ export function Sidebar({ active = 'summary', workspace, name, associationMember
       <div className={`${styles.sidebarContent}${menuOpen ? ' ' + styles.sidebarContentOpen : ''}`} id="sidebar-content">
         <nav className={styles.sidebarNav} aria-label="Navegación principal">
           <ul>
-            {navigation.filter((item) => item.visible !== false).map((item) => (
-              <li key={item.section}>
-                <a className={styles.sidebarItem} href={item.href} aria-current={current === item.section ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
+            <li>
+              <a className={styles.sidebarItem} href="#resumen" aria-current={active === 'summary' ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
+                <Icon name="summary" /> Resumen
+              </a>
+            </li>
+            {navigation.filter((item) => visible[item.icon]).map((item) => (
+              <li key={item.icon}>
+                <a className={styles.sidebarItem} href={item.icon in destinations ? destinations[item.icon as keyof typeof destinations] : item.href}
+                  aria-current={active === item.icon ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
                   <Icon name={item.icon} /> {item.label}
                 </a>
               </li>
@@ -92,11 +94,12 @@ export function Sidebar({ active = 'summary', workspace, name, associationMember
           </ul>
         </nav>
         <div className={styles.sidebarFooter}>
-          <a className={styles.sidebarItem} href="#cuenta" aria-current={active === 'account' ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
-            <Icon name="profile" /><span>{name && <strong>{name}</strong>} Mi cuenta</span>
-          </a>
+          <button className={styles.sidebarItem} type="button" disabled><Icon name="help" /> Ayuda</button>
           <button className={styles.sidebarItem} type="button" disabled={closing} onClick={() => { setClosing(true); void apiSession.logout().then(() => { window.location.hash = '#acceso' }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'No se pudo cerrar la sesión.')).finally(() => setClosing(false)) }}><Icon name="access" /> {closing ? 'Cerrando sesión…' : 'Cerrar sesión'}</button>
           {error && <p role="alert">{error}</p>}
+          <a className={`${styles.sidebarItem} ${styles.sidebarProfile}`} href="#cuenta" aria-current={active === 'account' ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
+            <Icon name="profile" /> Mi cuenta
+          </a>
         </div>
       </div>
     </aside>

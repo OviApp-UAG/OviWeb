@@ -19,13 +19,14 @@ export function Profile() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   if (!user) return null
+  const institutions = user.memberships.filter(({ scope_type }) => scope_type === 'ASSOCIATION')
   return <div className={`${ui.panel} ${styles.panel}`}><h2>Perfil de tu cuenta</h2><dl className={styles.facts}><div><dt>Correo electrónico</dt><dd>{user.email || 'Sin registrar'}{user.email_verified ? ' · Verificado' : ''}</dd></div><div><dt>Teléfono</dt><dd>{user.telefono || 'Sin registrar'}{user.phone_verified ? ' · Verificado' : ''}</dd></div></dl>
     <PortalForm action="Guardar nombre" submitting={busy} onSubmit={() => {
       setBusy(true); setError(''); setMessage('')
       void apiSession.request('/auth/me/', { method: 'PATCH', body: { nombre: nombre.trim(), base_version: version } }).then(() => apiSession.reloadUser()).then(() => { setVersion(apiSession.getSnapshot().user?.version); setMessage('Nombre actualizado.') }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'No se pudo guardar.')).finally(() => setBusy(false))
     }}><label>Nombre<input required minLength={2} maxLength={120} value={nombre} onChange={(event) => setNombre(event.target.value)} /></label></PortalForm>
     {message && <p role="status">{message}</p>}{error && <div role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={() => { setBusy(true); void apiSession.reloadUser().then(() => { const current = apiSession.getSnapshot().user; setVersion(current?.version); setNombre(current?.nombre || ''); setError('') }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'No se pudo actualizar.')).finally(() => setBusy(false)) }}>Cargar perfil actual</button></div>}
-    <h3>Mis ranchos y asociaciones</h3>{user.memberships.length ? <ul>{user.memberships.map((membership) => <li key={membership.id}>{membership.scope_name} · {profileName(membership.profile)}</li>)}</ul> : <p>Aún no tienes acceso a un rancho o asociación.</p>}
+    <h3>Mis asociaciones</h3>{institutions.length ? <ul>{institutions.map((membership) => <li key={membership.id}>{membership.scope_name} · {profileName(membership.profile)}</li>)}</ul> : <p>Aún no tienes acceso a una asociación.</p>}
     {user.contact_verification_required !== false && <a href="#acceso/verificacion">Verificar un contacto</a>}
   </div>
 }
@@ -37,8 +38,12 @@ export function Sessions() {
   return <div className={`${ui.panel} ${styles.panel}`}><h2>Sesiones</h2><p>Confirma tu contraseña para cerrar las sesiones en todos tus dispositivos.</p><PortalForm action="Cerrar todas las sesiones" submitting={busy} onSubmit={() => { setBusy(true); setError(''); void apiSession.reauthenticate(password).then(() => apiSession.logout(true)).then(() => { window.location.hash = '#acceso' }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'No se pudo cerrar la sesión.')).finally(() => { setPassword(''); setBusy(false) }) }}><label>Contraseña actual<input required type="password" autoComplete="current-password" maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} /></label></PortalForm>{error && <p role="alert">{error}</p>}</div>
 }
 
-type ReceivedInvitation = (InvitationData & { ranch_name?: string }) |
-  (Omit<InvitationData, 'ranch_id'> & { association_id: string; association_name?: string })
+type InstitutionalInvitation = Omit<InvitationData, 'ranch_id'> & { association_id: string; association_name?: string }
+type ReceivedInvitation = InvitationData | InstitutionalInvitation
+
+function isInstitutionalInvitation(row: ReceivedInvitation): row is InstitutionalInvitation {
+  return 'association_id' in row && typeof row.association_id === 'string' && Boolean(row.association_id)
+}
 
 export function Invitations() {
   const { user, generation, phase } = useSession()
@@ -55,34 +60,42 @@ function InvitationInbox() {
   const [message, setMessage] = useState('')
   const pending = useRef<{ id: string; action: string; operation_id: string; base_version: number } | null>(null)
   const resource = useResource<ReceivedInvitation[]>(`/invitations/?page=${page}&page_size=25`, revision)
-  function scopeLabel(row: ReceivedInvitation) {
-    const isAssociation = 'association_id' in row
-    const id = isAssociation ? row.association_id : row.ranch_id
-    const type = isAssociation ? 'Asociación' : 'Rancho'
-    const name = (isAssociation ? row.association_name : row.ranch_name) ||
-      user?.memberships.find((item) => item.scope_type === (isAssociation ? 'ASSOCIATION' : 'RANCH') && item.scope_id === id)?.scope_name
-    return <div><strong>{name || `${type} sin nombre disponible`}</strong>{name && <div>{type}</div>}</div>
+  const invitations = resource.result?.data.filter(isInstitutionalInvitation)
+  function scopeLabel(row: InstitutionalInvitation) {
+    return row.association_name ||
+      user?.memberships.find((item) => item.scope_type === 'ASSOCIATION' && item.scope_id === row.association_id)?.scope_name ||
+      'Nombre de la asociación no disponible'
   }
-  function respond(row: ReceivedInvitation, action: 'accept' | 'reject') {
-    if (busy) return
+  function respond(row: InstitutionalInvitation, action: 'accept' | 'reject') {
+    if (busy || !isInstitutionalInvitation(row)) return
     const previous = pending.current
     if (previous && (previous.id !== row.id || previous.action !== action)) { setError('Primero vuelve a consultar para comprobar el resultado de la operación pendiente.'); return }
     const operation = previous || { id: row.id, action, operation_id: crypto.randomUUID(), base_version: row.version }
     pending.current = operation
     setBusy(true); setError(''); setMessage('')
-    void apiSession.request(`/invitations/${row.id}/${action}/`, { method: 'POST', body: { operation_id: operation.operation_id, base_version: operation.base_version } }).then(async () => { pending.current = null; setRevision((value) => value + 1); await apiSession.reloadUser(); setMessage(action === 'accept' ? 'Invitación aceptada.' : 'Invitación rechazada.') }).catch((cause: unknown) => { if (cause instanceof ApiError && cause.status !== 0 && cause.status < 500) pending.current = null; setError(cause instanceof Error ? cause.message : 'No se pudo responder.') }).finally(() => setBusy(false))
+    void apiSession.request(`/invitations/${row.id}/${action}/`, { method: 'POST', body: { operation_id: operation.operation_id, base_version: operation.base_version } }).then(async () => {
+      pending.current = null
+      setRevision((value) => value + 1)
+      setMessage(action === 'accept' ? 'Invitación aceptada.' : 'Invitación rechazada.')
+      if (action === 'accept') {
+        try { await apiSession.reloadUser() } catch { setError('La invitación se aceptó. Usa Actualizar invitaciones para cargar el acceso a la asociación.') }
+      }
+    }).catch((cause: unknown) => { if (cause instanceof ApiError && cause.status !== 0 && cause.status < 500) pending.current = null; setError(cause instanceof Error ? cause.message : 'No se pudo responder.') }).finally(() => setBusy(false))
   }
   return <section>
-    <h2>Invitaciones recibidas</h2>
-    <p>Revisa quién te invitó y qué podrás hacer antes de aceptar.</p>
+    <h2>Invitaciones de asociaciones</h2>
+    <p>Consulta la asociación y los permisos propuestos antes de aceptar.</p>
     <ResourceState {...resource} retry={() => setRevision((value) => value + 1)} />
     {error && <p role="alert">{error}</p>}
-    {message && <p role="status">{message}</p>}
+    {message && <p role="status">{message} {user?.memberships.some(({ scope_type }) => scope_type === 'ASSOCIATION') && <a href="#resumen">Ir al resumen</a>}</p>}
     <button type="button" className={styles.action} disabled={busy}
-      onClick={() => { pending.current = null; setError(''); setRevision((value) => value + 1) }}>Actualizar invitaciones</button>
-    {resource.result && <>
-      <RanchTable label="Invitaciones recibidas" columns={['Rancho o asociación', 'Acceso', 'Vence', 'Estado', 'Respuesta']}
-        rows={resource.result.data.map((row) => ({ id: row.id, cells: [
+      onClick={() => {
+        setBusy(true); pending.current = null; setError(''); setRevision((value) => value + 1)
+        void apiSession.reloadUser().catch(() => setError('No se pudo actualizar el acceso de tu cuenta.')).finally(() => setBusy(false))
+      }}>Actualizar invitaciones</button>
+    {resource.result && invitations && <>
+      {invitations.length ? <RanchTable label="Invitaciones de asociaciones" columns={['Asociación', 'Acceso', 'Vence', 'Estado', 'Respuesta']}
+        rows={invitations.map((row) => ({ id: row.id, cells: [
           scopeLabel(row),
           <div key="profile"><span>{profileName(row.profile)}</span>
             {Array.isArray(row.permissions) && row.permissions.length > 0 && <details><summary>Ver permisos</summary>
@@ -94,8 +107,8 @@ function InvitationInbox() {
             <button type="button" className={styles.action} disabled={busy} onClick={() => respond(row, 'accept')}>Aceptar</button>{' '}
             <button type="button" className={styles.action} disabled={busy} onClick={() => respond(row, 'reject')}>Rechazar</button>
           </div> : 'Sin acciones pendientes',
-        ] }))} />
-      <Pager pagination={resource.result.meta.pagination} onPage={setPage} />
+        ] }))} /> : <p>No hay invitaciones de asociaciones en esta página.</p>}
+      <Pager pagination={resource.result.meta.pagination} onPage={setPage} showResultCount={false} />
     </>}
   </section>
 }

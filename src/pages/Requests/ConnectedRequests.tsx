@@ -38,12 +38,10 @@ export function ConnectedRequests({ associationId, requestId }: { associationId?
 function AssociationRequests({ associationId, requestId, canReadRanchNames }: {
   associationId: string; requestId?: string; canReadRanchNames: boolean
 }) {
-  const session = useSession()
   const [query, setQuery] = useState<InboxQuery>({ status: 'PENDING', page: 1, pageSize: 25 })
   const names = useResource<RanchName[]>(canReadRanchNames
     ? `/associations/${encodeURIComponent(associationId)}/ranches/?page_size=100` : undefined)
   const ranchName = (id: string) =>
-    session.user?.memberships.find((membership) => membership.scope_type === 'RANCH' && membership.scope_id === id)?.scope_name ??
     names.result?.data.find((ranch) => ranch.id === id && ranch.affiliation.association_id === associationId)?.nombre
   if (requestId) return <SelectedRequest key={requestId} associationId={associationId} requestId={requestId} ranchName={ranchName} />
   return <RequestInbox associationId={associationId} ranchName={ranchName} query={query} setQuery={setQuery} />
@@ -128,5 +126,5 @@ function SelectedRequest({ associationId, requestId, ranchName }: {
   }
   return <ConnectedRequestDetail key={`${loaded.request.id}:${loaded.request.version}`} associationId={associationId}
     request={loaded.request} ranchName={ranchName(loaded.request.ranch_id)} refresh={retry}
-    onResolved={(request) => setState({ revision, request })} />
+    onResolved={(request) => setState({ revision, request: { ...request, ranch_name: request.ranch_name ?? loaded.request?.ranch_name } })} />
 }

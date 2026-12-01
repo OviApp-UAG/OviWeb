@@ -23,10 +23,10 @@ export function ConnectedRequestDetail({ associationId, request, ranchName, refr
   onResolved: (request: AffiliationRequest) => void
 }) {
   const session = useSession()
-  const canResolve = request.status === 'PENDING' &&
-    request.requested_by?.id !== session.user?.id &&
-    !session.user?.memberships.some((membership) =>
-      membership.scope_type === 'RANCH' && membership.scope_id === request.ranch_id && membership.profile === 'OWNER') &&
+  const interestedParty = session.user && (request.requested_by?.id === session.user.id ||
+    session.user.memberships.some((membership) =>
+      membership.scope_type === 'RANCH' && membership.scope_id === request.ranch_id && membership.profile === 'OWNER'))
+  const canResolve = request.status === 'PENDING' && !interestedParty &&
     session.user?.memberships.some((membership) =>
       membership.scope_type === 'ASSOCIATION' && membership.scope_id === associationId &&
       Array.isArray(membership.permissions) && membership.permissions.includes('affiliation.resolve'))
@@ -60,11 +60,11 @@ export function ConnectedRequestDetail({ associationId, request, ranchName, refr
           <section className={`${ui.panel} ${styles.requestCard}`}>
             <h2>Cambio solicitado</h2>
             <p>{request.kind === 'WITHDRAWAL' ? 'Terminar la afiliación del rancho con la asociación.' : 'Afiliar el rancho a la asociación.'}</p>
-            {request.kind === 'WITHDRAWAL' && request.status === 'PENDING' && <p>La baja se hace efectiva al confirmarse o al cumplirse cinco días hábiles desde la solicitud.</p>}
+            {request.kind === 'WITHDRAWAL' && request.status === 'PENDING' && <p>La baja se hace efectiva al confirmarse o al cumplirse cinco días hábiles desde su recepción. La fecha límite exacta aún no está disponible.</p>}
             {Array.isArray(sections) && sections.length > 0 && (
               <p>Secciones solicitadas: {sections.filter((item): item is string => typeof item === 'string').map((item) => sectionLabels[item] ?? item).join(', ')}.</p>
             )}
-            {typeof terms === 'string' && <p>Versión de las condiciones: {terms}</p>}
+            {typeof terms === 'string' && request.kind === 'AFFILIATION' && <p>Versión de las condiciones registradas al solicitar la afiliación: {terms}</p>}
             {request.motivo && <p>Motivo: {request.motivo}</p>}
           </section>
           {request.status !== 'PENDING' && (
@@ -77,6 +77,7 @@ export function ConnectedRequestDetail({ associationId, request, ranchName, refr
             </section>
           )}
         </div>
+        {request.status === 'PENDING' && interestedParty && <p>La resolución corresponde a un integrante autorizado que no sea solicitante ni dueño del rancho.</p>}
         {canResolve && <ResolveForm request={request} associationId={associationId} refresh={refresh} onResolved={onResolved} />}
       </div>
     </main>

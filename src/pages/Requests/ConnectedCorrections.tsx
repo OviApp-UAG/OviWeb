@@ -6,7 +6,7 @@ import type { RanchData } from '../../api/types'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
 import { Pager, ResourceState } from '../Connected/ResourceState'
-import { ReviewEvidenceLink } from '../Connected/ReviewEvidenceLink'
+import { ReviewEvidenceNotice } from '../Connected/ReviewEvidenceNotice'
 import { ReviewNavigation } from '../Connected/ReviewNavigation'
 import { ReviewResolutionForm } from '../Connected/ReviewResolutionForm'
 import detailStyles from '../RequestDetail/RequestDetail.module.css'
@@ -162,8 +162,8 @@ function ChangeValue({ value, field, childFolios }: { value: unknown; field: str
     const previous = 'old_file_id' in value && typeof value.old_file_id === 'string' ? value.old_file_id : undefined
     const proposed = 'new_file_id' in value && typeof value.new_file_id === 'string' ? value.new_file_id : undefined
     return <div>
-      {previous && <ReviewEvidenceLink id={previous} position={1} label="archivo actual" />}
-      {proposed && <ReviewEvidenceLink id={proposed} position={2} label="archivo propuesto" />}
+      {previous && <ReviewEvidenceNotice position={1} label="Archivo actual" />}
+      {proposed && <ReviewEvidenceNotice position={2} label="Archivo propuesto" />}
     </div>
   }
   if (field === 'gestacion_id') return value ? 'Cambiar la gestación asociada al parto' : 'Quitar la gestación asociada al parto'
@@ -193,6 +193,9 @@ function CorrectionRecord({ request, userId, associationId, refresh, onResolved 
   const resolutionReason = birth?.resolution_reason ?? consolidation?.resolution?.motivo
   const resolution = correctionResolution(associationId, request)
   const changes = birth?.proposed_changes ?? []
+  const hasComparableOriginal = ranchDate(birth?.birth_date) !== '—' &&
+    changes.length > 0 && changes.every(({ field }) => field === 'fecha_efectiva')
+  const canCompare = hasComparableOriginal && !resolution.changed && request.evidence_ids.length === 0
 
   return (
     <>
@@ -224,7 +227,7 @@ function CorrectionRecord({ request, userId, associationId, refresh, onResolved 
           <section className={`${ui.panel} ${detailStyles.requestCard}`}>
             <h2>Evidencia</h2>
             {request.evidence_ids.length > 0 && <ul>{request.evidence_ids.map((id, index) =>
-              <li key={id}><ReviewEvidenceLink id={id} position={index + 1} /></li>)}</ul>}
+              <li key={id}><ReviewEvidenceNotice position={index + 1} /></li>)}</ul>}
             {request.sin_evidencia_motivo && <p>{request.sin_evidencia_motivo}</p>}
             {!request.evidence_ids.length && !request.sin_evidencia_motivo && <p>Esta solicitud no tiene archivos adjuntos.</p>}
           </section>
@@ -241,8 +244,9 @@ function CorrectionRecord({ request, userId, associationId, refresh, onResolved 
           {birth?.escalation_due && <p>La solicitud requiere atención del administrador.</p>}
           {birth?.reminder_due && !birth.escalation_due && <p>La solicitud tiene un recordatorio de atención pendiente.</p>}
           {resolution.changed && <p>El parto cambió desde la solicitud. Para aprobar una corrección se requiere revisar una propuesta sobre la versión vigente.</p>}
+          {!canCompare && <p>La solicitud permanece pendiente hasta que se pueda comparar el registro y consultar la evidencia disponible en el ámbito institucional.</p>}
           {userId === requesterId ? <p>La decisión corresponde a un revisor distinto del solicitante.</p> :
-            <ReviewResolutionForm embedded path={resolution.path} version={request.version} resourceVersion={resolution.resourceVersion}
+            canCompare && <ReviewResolutionForm embedded path={resolution.path} version={request.version} resourceVersion={resolution.resourceVersion}
               decisions={resolution.decisions} refresh={refresh} onResolved={onResolved} />}
         </section>}
       </div>

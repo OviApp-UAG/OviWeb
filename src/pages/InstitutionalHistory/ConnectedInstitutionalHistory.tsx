@@ -4,8 +4,8 @@ import { useSession } from '../../api/useSession'
 import type { RanchData } from '../../api/types'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
-import { dateLabel } from '../Connected/animalLabels'
 import { Pager, ResourceState } from '../Connected/ResourceState'
+import { ranchDate, requestDate } from '../Requests/affiliationRequests'
 import styles from '../Connected/Connected.module.css'
 
 export type AuditEvent = {
@@ -39,10 +39,11 @@ export function AuditTable({ events }: { events: AuditEvent[] }) {
   return <RanchTable label="Movimientos registrados" columns={['Acción', 'Registro', 'Responsable', 'Cambios']}
     rows={events.map((event) => ({ id: event.id, cells: [
       <span key="action">{actions[event.action] ?? 'Movimiento'} · {resources[event.resource_type.toUpperCase()] ?? 'Registro'}</span>,
-      <time key="recorded" dateTime={event.fecha_registro}>{dateLabel(event.fecha_registro)}</time>,
+      <time key="recorded" dateTime={event.fecha_registro}>{requestDate(event.fecha_registro)}</time>,
       event.actor_name || (event.actor_type === 'SYSTEM' ? 'Automático' : 'Nombre no disponible'),
       <details key="change"><summary>Ver detalle</summary>
-        {event.fecha_efectiva && <p>Fecha efectiva {dateLabel(event.fecha_efectiva)}</p>}
+        {event.fecha_efectiva && <p>Fecha efectiva <time dateTime={event.fecha_efectiva}>{event.fecha_efectiva.length === 10 ?
+          ranchDate(event.fecha_efectiva) : requestDate(event.fecha_efectiva)}</time></p>}
         {event.motivo && <p>{display(event.motivo)}</p>}
         {(event.before_version !== null || event.after_version !== null) &&
           <p>Versión {event.before_version ?? '—'} → {event.after_version ?? '—'}</p>}
@@ -81,23 +82,33 @@ function HistoryRanches({ associationId }: { associationId: string }) {
       <Pager pagination={ranches.result?.meta.pagination} onPage={(page) => { setRanchId(''); setRanchPage(page) }} />
       {!allowed.length && <p>No hay ranchos compartidos disponibles.</p>}
     </>}
-    {selected && <RanchAudit key={selected.id} path={`${base}/ranches/${encodeURIComponent(selected.id)}/audit-events/`} />}
+    {selected && <section aria-label={`Historial de ${selected.nombre}`}>
+      <RanchAudit key={selected.id} path={`${base}/ranches/${encodeURIComponent(selected.id)}/audit-events/`} filterByResource />
+    </section>}
   </>
 }
 
-export function RanchAudit({ path }: { path: string }) {
+export function RanchAudit({ path, filterByResource = false }: { path: string; filterByResource?: boolean }) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
-  const [query, setQuery] = useState({ from: '', to: '', page: 1 })
+  const [recordType, setRecordType] = useState('')
+  const [query, setQuery] = useState({ from: '', to: '', recordType: '', page: 1 })
   const [revision, setRevision] = useState(0)
   const params = new URLSearchParams({ page: String(query.page), page_size: '25' })
   if (query.from) params.set('fecha_desde', query.from)
   if (query.to) params.set('fecha_hasta', query.to)
+  if (filterByResource && query.recordType) params.set('resource_type', query.recordType)
   const events = useResource<AuditEvent[]>(`${path}?${params}`, revision)
   return <>
-    <form className={styles.fields} onSubmit={(event) => { event.preventDefault(); setQuery({ from, to, page: 1 }) }}>
+    <form className={styles.fields} onSubmit={(event) => { event.preventDefault(); setQuery({ from, to, recordType, page: 1 }) }}>
       <label>Fecha inicial<input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} /></label>
       <label>Fecha final<input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} /></label>
+      {filterByResource && <label>Tipo de registro
+        <select value={recordType} onChange={(event) => setRecordType(event.target.value)}>
+          <option value="">Todos los registros</option>
+          {Object.entries(resources).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+        </select>
+      </label>}
       <button>Consultar historial</button>
     </form>
     <ResourceState {...events} retry={() => { setQuery({ ...query, page: 1 }); setRevision((value) => value + 1) }} />

@@ -191,6 +191,7 @@ function TeamEdit({ edit, associationId, permissions, close, saved, refresh }: {
   const choosingRanches = (edit.type === 'invite' || edit.type === 'assign') && chosenProfile !== 'ASSOCIATION_ADMIN'
   const catalog = useResource<ProfileLimit[]>(edit.type === 'invite' ? '/permission-profiles/' : undefined, profileRevision)
   const limits = catalog.result?.data.filter(({ code }) => code === profile).sort((a, b) => b.version.localeCompare(a.version, 'en', { numeric: true }))[0]
+  const possibleGrants = limits?.permissions.filter((permission) => permissions.includes(permission)) ?? []
   const candidates = useCandidates(associationId, choosingRanches && permissions.includes('affiliation.read_shared'),
     choosingRanches && chosenProfile === 'EVALUATOR' && permissions.includes('affiliation.resolve'))
   const options = new Map(candidates.items.map((item) => [item.id, item]))
@@ -231,9 +232,11 @@ function TeamEdit({ edit, associationId, permissions, close, saved, refresh }: {
       </select></label>
       <p>La invitación aparecerá en OviApp cuando la persona verifique ese teléfono en su cuenta.</p>
       <ResourceState {...catalog} retry={() => setProfileRevision((value) => value + 1)} />
-      {limits && <details><summary>Qué puede hacer esta persona</summary>
+      {limits && <details><summary>Permisos que podrían concederse</summary>
+        <p>La API confirma los permisos efectivos con el perfil y el vínculo vigente al emitir la invitación.</p>
         {limits.requires_professional_accreditation && <p>Requiere acreditación profesional.</p>}
-        <ul>{limits.permissions.map((permission) => <li key={permission}>{permissionName(permission)}</li>)}</ul>
+        {possibleGrants.length > 0 ? <ul>{possibleGrants.map((permission) => <li key={permission}>{permissionName(permission)}</li>)}</ul> :
+          <p>No hay permisos de ese perfil que aparezcan en tu vínculo actual.</p>}
       </details>}
     </>}
     {choosingRanches && <fieldset className={styles.ranchFields}>

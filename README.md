@@ -9,7 +9,7 @@ Portal de asociación de OviApp. Base inicial con **React 19, TypeScript 7 y Vit
 - Configuración pública de API y proxy de desarrollo hacia OviAPI.
 - Dependencias fijadas en package-lock.json para instalación reproducible.
 
-El portal consume los contratos existentes de OviAPI para registro, inicio de sesión WEB, verificación de contactos, perfil y edición del nombre, reautenticación, cierre de sesión y cierre en todos los dispositivos. Consulta ranchos autorizados, animales, inventario por fecha y genealogía; permite aceptar o rechazar invitaciones recibidas con control de versión e idempotencia.
+El portal consume los contratos existentes de OviAPI para registro, inicio de sesión WEB, verificación de contactos, perfil y edición del nombre, reautenticación, cierre de sesión y cierre en todos los dispositivos. Una persona que aún no tiene vínculo institucional puede aceptar o rechazar una invitación de asociación desde Mi cuenta. El portal de operación requiere un vínculo institucional activo.
 
 Para la demo se mantiene el registro y puede omitirse la verificación de celular/correo
 configurando `CONTACT_VERIFICATION_REQUIRED=false` **en OviAPI**. La web consulta
@@ -20,17 +20,17 @@ permisos siguen definidos por las membresías reales; una cuenta nueva no obtien
 automáticamente. No requiere variables Vite nuevas. Desplegar ambos proyectos antes de
 activar el modo; una API anterior sin ese campo conserva el flujo estricto en la web.
 
-Ranchos afiliados y Solicitudes usan la asociación activa seleccionada entre las membresías de `/auth/me/`. La primera pantalla consulta los ranchos compartidos por esa asociación. En Solicitudes se pueden consultar las altas y bajas de afiliación y, con los permisos correspondientes, aprobar o rechazar altas y confirmar bajas. Puedes cambiar de asociación cuando tienes más de una membresía institucional. Inventario conserva la consulta de los ranchos autorizados para la cuenta.
+Ranchos afiliados y Solicitudes usan la asociación activa seleccionada entre las membresías de `/auth/me/`. El expediente muestra únicamente los datos compartidos devueltos para esa asociación. En Solicitudes se pueden consultar las altas y bajas de afiliación y, con los permisos correspondientes, aprobar o rechazar altas y confirmar bajas.
 
-Las pestañas Correcciones y Posibles duplicados usan la misma asociación activa. Los revisores autorizados pueden resolver correcciones de parto y consolidaciones de animales o comparar dos capturas de parto y resolver si corresponden al mismo registro. Las resoluciones requieren un motivo y se validan con la versión revisada y la afiliación vigente en OviAPI.
+Las pestañas Correcciones, Partos y Posibles duplicados usan la asociación activa. Las resoluciones autorizadas requieren motivo y se validan con la versión revisada y la afiliación vigente en OviAPI. Si la lectura institucional carece de la evidencia o del registro comparable que exige la revisión, la interfaz muestra la limitación.
 
-El resumen, las bandejas de afiliación y capturas de parto, el Archivo institucional, el Equipo y el Historial usan datos de la asociación activa. El archivo se abre desde una baja aprobada o por folio de afiliación. OviAPI comprueba asignaciones, permisos y condiciones de cada operación. Reportes y datos incluye indicadores, inventario y expedientes de animales, consultas financieras, exportación por partes y simulación de importaciones XLSX.
+El resumen, las bandejas de afiliación y capturas de parto, el Archivo institucional, el Equipo y el Historial usan datos de la asociación activa. El archivo se abre desde una baja aprobada o mediante una referencia de afiliación autorizada. Reportes y datos incluye indicadores, consultas financieras y descarga de exportaciones existentes por referencia, sujetos a los permisos de la asociación y del expediente.
 
-El portal distingue las consultas institucionales de los flujos que requieren un vínculo directo con el rancho. Ese vínculo permite, según sus concesiones, gestionar ranchos propios, tramitar afiliaciones, resolver capturas sincronizadas, gestionar finanzas o trabajar con fórmulas, ingredientes y perfiles nutricionales. La importación XLSX solo se ofrece en ranchos con `data.import`. Mi cuenta incluye solicitudes personales de privacidad e invitaciones recibidas de rancho o asociación.
+La creación y administración de ranchos, las solicitudes del productor, las decisiones del propietario sobre sincronización y las operaciones de finanzas y nutrición del rancho corresponden a OviMobile. OviWeb gestiona la relación institucional con productores afiliados. La importación XLSX queda pendiente de definir para perfiles institucionales.
 
-Para solicitar una afiliación, configura `VITE_AFFILIATION_TERMS_VERSION` con el valor vigente de `AFFILIATION_TERMS_VERSION` en OviAPI y `VITE_AFFILIATION_TERMS_URL` con la URL HTTPS del documento publicado. La entrega de códigos de verificación requiere un proveedor configurado en OviAPI.
+La entrega de códigos de verificación requiere un proveedor configurado en OviAPI. La lista de invitaciones de la cuenta combina ranchos y asociaciones en la API. OviWeb presenta únicamente las de asociación, por lo que puede haber páginas sin invitaciones institucionales.
 
-La consulta offline, recuperación de cuenta, cambio de contraseña/contactos y MFA aún requieren contratos de API. Los roles y las asignaciones de cada cuenta determinan qué consultas y acciones se ofrecen.
+El inventario, las fichas, los nacimientos confirmados, la genealogía, el historial de afiliación y la evidencia requieren contratos de consulta que mantengan el ámbito institucional. También siguen pendientes la bandeja consolidada con tiempos y asignaciones, la actividad agregada de la asociación, generar o listar exportaciones institucionales, la consulta offline, la recuperación de cuenta, el cambio de contraseña o contactos y MFA.
 
 ## Instalar y ejecutar
 
@@ -56,7 +56,7 @@ Si ya tienes .env, conserva tus valores en lugar de sobrescribirlo. Abre http://
 
 El proxy permite consultar OviAPI durante el desarrollo. Con [OviAPI](https://github.com/OviApp-UAG/OviAPI) iniciado, http://127.0.0.1:5173/api/health/ devuelve el estado de la API. Para entrar a las consultas se requiere una cuenta con contacto verificado y los permisos correspondientes. Una cuenta sin contacto verificado permanece en la pantalla de verificación.
 
-Para probar el registro en local, inicia OviAPI con PostgreSQL migrado y `PRIVACY_NOTICE_VERSION=dev-provisional-0`. En desarrollo con proxy local, OviWeb usa esa versión por defecto. Abre http://127.0.0.1:5173/#acceso/registro y usa datos ficticios en una base de desarrollo. Una respuesta 201 muestra el identificador de la cuenta creada.
+Para probar el registro en local, inicia OviAPI con PostgreSQL migrado y `PRIVACY_NOTICE_VERSION=dev-provisional-0`. En desarrollo con proxy local, OviWeb usa esa versión por defecto. Abre http://127.0.0.1:5173/#acceso/registro y usa datos ficticios en una base de desarrollo. Una respuesta 201 confirma el registro y permite continuar al inicio de sesión.
 
 El sitio de pruebas `https://oviweb.onrender.com` muestra el aviso v0.1 antes de registrar cuentas ficticias. Usa la API cloud del entorno de pruebas, cuya configuración de registro debe tener `PRIVACY_NOTICE_VERSION=0.1`.
 

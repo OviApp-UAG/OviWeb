@@ -21,11 +21,7 @@
 
 .differences {
   display: grid;
-  gap: .4rem;
-  padding: .875rem 1rem;
-  border: 1px solid var(--border);
-  border-inline-start-width: .25rem;
-  border-radius: .5rem;
+  gap: .65rem;
 }
 
 .differences ul {
@@ -34,6 +30,7 @@
 }
 
 .submission,
+.differences,
 .resolution {
   display: grid;
   align-content: start;

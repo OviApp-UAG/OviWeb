@@ -21,11 +21,18 @@ export type AccountView = (typeof accountRoutes)[keyof typeof accountRoutes]['vi
 
 export const dataRoutes = {
   '#datos': { view: 'indicators', label: 'Indicadores' },
-  '#datos/inventario': { view: 'inventory', label: 'Inventario por corte' },
   '#datos/exportaciones': { view: 'exports', label: 'Exportaciones' },
-  '#datos/importaciones': { view: 'imports', label: 'Importaciones XLSX' },
-  '#datos/nutricion': { view: 'nutrition', label: 'Nutrición' },
   '#datos/sin-conexion': { view: 'offline', label: 'Consulta sin conexión' },
 } as const
 
 export type DataView = (typeof dataRoutes)[keyof typeof dataRoutes]['view']
+
+export function institutionalHash(hash: string): string {
+  const path = hash.split('?')[0]
+  if (path === '#inicio' || path === '#mi-rancho') return '#resumen'
+  if (path === '#datos/inventario') return '#ranchos-afiliados'
+  if (['#ranchos-propios', '#afiliaciones/propias', '#solicitudes/sincronizacion', '#datos/nutricion', '#datos/importaciones'].includes(path)) {
+    return '#seccion-no-disponible'
+  }
+  return path
+}

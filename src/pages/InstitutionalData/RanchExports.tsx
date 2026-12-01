@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiSession } from '../../api/browserSession'
-import { ApiError } from '../../api/session'
 import { useResource } from '../../api/useResource'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
@@ -27,18 +26,16 @@ type Manifest = {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const xlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
-export function RanchExports({ ranch, permissions, associationId, scopePath }: {
-  ranch: { id: string; name: string }; permissions: ReadonlySet<string>; associationId?: string; scopePath: string
+export function RanchExports({ ranch, associationId, scopePath }: {
+  ranch: { id: string; name: string }; associationId: string; scopePath: string
 }) {
   const [reference, setReference] = useState('')
   const [id, setId] = useState('')
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
-  const canRead = permissions.has('export.read_allowed')
-  const canCreate = !associationId && canRead && permissions.has('export.execute')
   const path = `${scopePath}/exports/`
   const detailPath = `${path}${encodeURIComponent(id)}/`
-  const result = useResource<Manifest>(canRead && id ? detailPath : undefined, revision)
+  const result = useResource<Manifest>(id ? detailPath : undefined, revision)
   const manifest = result.result?.data
   const belongsToRanch = manifest?.id === id && manifest.alcance?.tipo === 'RANCH' && manifest.alcance.ranch_id === ranch.id &&
     manifest.alcance.association_id === associationId
@@ -46,9 +43,7 @@ export function RanchExports({ ranch, permissions, associationId, scopePath }: {
 
   return <section className={`${ui.panel} ${styles.filters}`}>
     <h2>Exportaciones · {ranch.name}</h2>
-    {!canRead ? <p>Tu perfil necesita permiso de lectura de exportaciones.</p> : <>
-      {canCreate ? <CreateExport path={path} ranchId={ranch.id} permissions={permissions} onCreated={setExport} /> :
-        <p>Abre una exportación guardada para descargar sus archivos.</p>}
+      <p>Abre una exportación guardada para descargar sus archivos. La API institucional requiere su referencia para consultarla.</p>
       <details><summary>Abrir una exportación anterior</summary><form className={styles.form} onSubmit={(event) => {
         event.preventDefault()
         const value = reference.trim().toLowerCase()
@@ -61,67 +56,7 @@ export function RanchExports({ ranch, permissions, associationId, scopePath }: {
       <ResourceState {...result} retry={() => setRevision((value) => value + 1)} />
       {manifest && !belongsToRanch && <p role="alert">La respuesta no corresponde a la exportación ni al rancho elegidos.</p>}
       {manifest && belongsToRanch && <ExportManifest key={manifest.id} manifest={manifest} path={detailPath} />}
-    </>}
   </section>
-}
-
-function CreateExport({ path, ranchId, permissions, onCreated }: {
-  path: string; ranchId: string; permissions: ReadonlySet<string>; onCreated: (id: string) => void
-}) {
-  const available = sections.filter(({ permissions: needs }) => needs.every((permission) => permissions.has(permission)))
-  const [selection, setSelection] = useState<Section[]>([])
-  const [cut, setCut] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const current = useRef<AbortController>(undefined)
-  const attempt = useRef<{ input: string; operationId: string }>(undefined)
-  const authorized = selection.filter((id) => available.some((section) => section.id === id))
-  useEffect(() => () => current.current?.abort(), [])
-
-  async function create() {
-    if (current.current || !authorized.length || !cut) return
-    if (from > cut || to > cut || (to && from > to)) { setError('El periodo debe estar ordenado y quedar dentro de la fecha de corte.'); return }
-    const controller = new AbortController()
-    current.current = controller
-    setBusy(true)
-    setError('')
-    try {
-      const body = { sections: authorized, fecha_corte: cut, fecha_desde: from || undefined, fecha_hasta: to || undefined }
-      const input = JSON.stringify(body)
-      if (attempt.current?.input !== input) attempt.current = { input, operationId: crypto.randomUUID() }
-      const { data } = await apiSession.request<Manifest>(path, {
-        method: 'POST', body: { ...body, operation_id: attempt.current.operationId }, signal: controller.signal,
-      })
-      if (!uuid.test(data.id) || data.alcance?.ranch_id !== ranchId) throw new Error('No se pudo confirmar la exportación guardada.')
-      attempt.current = undefined
-      if (!controller.signal.aborted) onCreated(data.id)
-    } catch (cause) {
-      if (cause instanceof ApiError && cause.status >= 400 && cause.status < 500) attempt.current = undefined
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'No se pudo preparar la exportación.')
-    } finally {
-      current.current = undefined
-      if (!controller.signal.aborted) setBusy(false)
-    }
-  }
-
-  if (!available.length) return <p>El perfil no permite exportar ninguna sección de este rancho.</p>
-  return <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void create() }}>
-    <fieldset disabled={busy} className={styles.form}><legend>Preparar exportación XLSX</legend>
-      <div className={styles.fields}>
-        <label>Fecha de corte<input required type="date" value={cut} onChange={(event) => setCut(event.target.value)} /></label>
-        <label>Desde<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
-        <label>Hasta<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
-      </div>
-      <div className={styles.fields} role="group" aria-label="Secciones a exportar">
-        {available.map(({ id, label }) => <label key={id}><input type="checkbox" checked={selection.includes(id)}
-          onChange={(event) => setSelection(event.target.checked ? [...selection, id] : selection.filter((value) => value !== id))} /> {label}</label>)}
-      </div>
-      <button disabled={!authorized.length}>{busy ? 'Preparando…' : 'Preparar exportación'}</button>
-    </fieldset>
-    {error && <p role="alert">{error}</p>}
-  </form>
 }
 
 function ExportManifest({ manifest, path }: { manifest: Manifest; path: string }) {
