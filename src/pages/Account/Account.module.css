@@ -45,3 +45,16 @@
   margin: .25rem 0 .65rem;
   font-size: 1.125rem;
 }
+
+.detailBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+}
+
+.description {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

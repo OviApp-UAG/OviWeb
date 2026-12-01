@@ -2,8 +2,8 @@ import { Profile, Sessions, Invitations } from '../Connected/AccountActions'
 import { accountRoutes } from '../../app/routes'
 import type { AccountView } from '../../app/routes'
 import { PortalForm } from '../../components/PortalForm/PortalForm'
-import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
+import { ConnectedPrivacy } from './ConnectedPrivacy'
 import styles from './Account.module.css'
 
 export function Account({ view }: { view: AccountView }) {
@@ -42,23 +42,7 @@ export function Account({ view }: { view: AccountView }) {
         <Sessions />
       </div>}
       {view === 'invitations' && <Invitations />}
-      {view === 'privacy' && <div className={styles.grid}>
-        <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="notice-title">
-          <h2 id="notice-title">Aviso de privacidad</h2>
-          <p>El aviso vigente y el canal de atención están pendientes de publicación.</p>
-        </section>
-        <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="privacy-request-title">
-          <h2 id="privacy-request-title">Solicitud sobre datos personales</h2>
-          <PortalForm action="Enviar solicitud" unavailable="El envío quedará disponible cuando se publique el canal de atención.">
-            <label>Tipo de solicitud<select><option value="">Selecciona una opción</option><option>Acceso</option><option>Rectificación</option><option>Cancelación</option><option>Oposición</option></select></label>
-            <label>Descripción<textarea rows={3} /></label>
-          </PortalForm>
-        </section>
-        <section className={styles.wide} aria-labelledby="privacy-history-title">
-          <h2 id="privacy-history-title">Seguimiento de solicitudes</h2>
-          <RanchTable label="Seguimiento de solicitudes de privacidad" columns={['Acuse', 'Tipo de solicitud', 'Fecha', 'Estado']} rows={[]} />
-        </section>
-      </div>}
+      {view === 'privacy' && <ConnectedPrivacy />}
     </main>
   )
 }

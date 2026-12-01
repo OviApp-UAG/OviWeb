@@ -36,15 +36,39 @@ export function Sessions() {
   return <div className={`${ui.panel} ${styles.panel}`}><h2>Sesiones</h2><p>Confirma tu contraseña para cerrar las sesiones en todos tus dispositivos.</p><PortalForm action="Cerrar todas las sesiones" submitting={busy} onSubmit={() => { setBusy(true); setError(''); void apiSession.reauthenticate(password).then(() => apiSession.logout(true)).then(() => { window.location.hash = '#acceso' }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'No se pudo cerrar la sesión.')).finally(() => { setPassword(''); setBusy(false) }) }}><label>Contraseña actual<input required type="password" autoComplete="current-password" maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} /></label></PortalForm>{error && <p role="alert">{error}</p>}</div>
 }
 
+type ReceivedInvitation = InvitationData | (Omit<InvitationData, 'ranch_id'> & { association_id: string; ranch_ids: string[] })
+
+const invitationStatuses: Record<string, string> = {
+  PENDING: 'Pendiente', ACCEPTED: 'Aceptada', REJECTED: 'Rechazada', CANCELLED: 'Cancelada', EXPIRED: 'Caducada',
+}
+const invitationProfiles: Record<string, string> = {
+  OWNER: 'Propietario', WORKER: 'Trabajador', PRIVATE_VETERINARIAN: 'Veterinario particular',
+  ASSOCIATION_ADMIN: 'Administrador de asociación', EVALUATOR: 'Técnico evaluador', ASSOCIATION_VETERINARIAN: 'Veterinario institucional',
+}
+
 export function Invitations() {
+  const { user, generation, phase } = useSession()
+  if (phase !== 'authenticated' || !user) return null
+  return <InvitationInbox key={`${user.id}:${generation}`} />
+}
+
+function InvitationInbox() {
+  const { user } = useSession()
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const pending = useRef<{ id: string; action: string; operation_id: string; base_version: number } | null>(null)
-  const resource = useResource<InvitationData[]>(`/invitations/?page=${page}&page_size=25`, revision)
-  function respond(row: InvitationData, action: 'accept' | 'reject') {
+  const resource = useResource<ReceivedInvitation[]>(`/invitations/?page=${page}&page_size=25`, revision)
+  function scopeLabel(row: ReceivedInvitation) {
+    const isAssociation = 'association_id' in row
+    const id = isAssociation ? row.association_id : row.ranch_id
+    const name = user?.memberships.find((item) => item.scope_type === (isAssociation ? 'ASSOCIATION' : 'RANCH') && item.scope_id === id)?.scope_name
+    return <>{isAssociation ? 'Asociación' : 'Rancho'} · {name || id}</>
+  }
+  function respond(row: ReceivedInvitation, action: 'accept' | 'reject') {
+    if (busy) return
     const previous = pending.current
     if (previous && (previous.id !== row.id || previous.action !== action)) { setError('Primero vuelve a consultar para comprobar el resultado de la operación pendiente.'); return }
     const operation = previous || { id: row.id, action, operation_id: crypto.randomUUID(), base_version: row.version }
@@ -52,5 +76,29 @@ export function Invitations() {
     setBusy(true); setError(''); setMessage('')
     void apiSession.request(`/invitations/${row.id}/${action}/`, { method: 'POST', body: { operation_id: operation.operation_id, base_version: operation.base_version } }).then(async () => { pending.current = null; setRevision((value) => value + 1); await apiSession.reloadUser(); setMessage(action === 'accept' ? 'Invitación aceptada.' : 'Invitación rechazada.') }).catch((cause: unknown) => { if (cause instanceof ApiError && cause.status !== 0 && cause.status < 500) pending.current = null; setError(cause instanceof Error ? cause.message : 'No se pudo responder.') }).finally(() => setBusy(false))
   }
-  return <section><h2>Invitaciones recibidas</h2><p>Las invitaciones otorgan el perfil y los permisos indicados en el rancho de origen.</p><ResourceState {...resource} retry={() => setRevision(revision + 1)} />{error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}<button type="button" className={styles.action} disabled={busy} onClick={() => { pending.current = null; setError(''); setRevision(revision + 1) }}>Actualizar invitaciones</button>{resource.result && <><RanchTable label="Invitaciones recibidas" columns={['Rancho', 'Perfil y permisos', 'Vigencia', 'Estado', 'Respuesta']} rows={resource.result.data.map((row) => ({ id: row.id, cells: [row.ranch_id, <><span>{row.profile}</span><ul>{row.permissions.map((permission) => <li key={permission}>{permission}</li>)}</ul></>, new Date(row.expires_at).toLocaleString('es-MX'), row.status, row.status === 'PENDING' ? <><button type="button" className={styles.action} disabled={busy} onClick={() => respond(row, 'accept')}>Aceptar</button>{' '}<button type="button" className={styles.action} disabled={busy} onClick={() => respond(row, 'reject')}>Rechazar</button></> : 'Sin acciones pendientes'] }))} /><Pager pagination={resource.result.meta.pagination} onPage={setPage} /></>}</section>
+  return <section>
+    <h2>Invitaciones recibidas</h2>
+    <p>Cada invitación indica el rancho o la asociación, el perfil y los permisos que recibirás.</p>
+    <ResourceState {...resource} retry={() => setRevision((value) => value + 1)} />
+    {error && <p role="alert">{error}</p>}
+    {message && <p role="status">{message}</p>}
+    <button type="button" className={styles.action} disabled={busy}
+      onClick={() => { pending.current = null; setError(''); setRevision((value) => value + 1) }}>Actualizar invitaciones</button>
+    {resource.result && <>
+      <RanchTable label="Invitaciones recibidas" columns={['Ámbito', 'Perfil y permisos', 'Vigencia', 'Estado', 'Respuesta']}
+        rows={resource.result.data.map((row) => ({ id: row.id, cells: [
+          scopeLabel(row),
+          <div key="profile"><span>{invitationProfiles[row.profile] ?? row.profile}</span>
+            {Array.isArray(row.permissions) && row.permissions.length > 0 && <ul>{row.permissions.map((permission) => <li key={permission}>{permission}</li>)}</ul>}
+          </div>,
+          <time key="expiry" dateTime={row.expires_at}>{new Date(row.expires_at).toLocaleString('es-MX')}</time>,
+          invitationStatuses[row.status] ?? row.status,
+          row.status === 'PENDING' ? <div key="actions">
+            <button type="button" className={styles.action} disabled={busy} onClick={() => respond(row, 'accept')}>Aceptar</button>{' '}
+            <button type="button" className={styles.action} disabled={busy} onClick={() => respond(row, 'reject')}>Rechazar</button>
+          </div> : 'Sin acciones pendientes',
+        ] }))} />
+      <Pager pagination={resource.result.meta.pagination} onPage={setPage} />
+    </>}
+  </section>
 }
