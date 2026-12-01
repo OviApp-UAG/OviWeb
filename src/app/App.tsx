@@ -3,33 +3,64 @@ import { Sidebar } from '../components/Sidebar/Sidebar'
 import { Access } from '../pages/Access/Access'
 import { Account } from '../pages/Account/Account'
 import { RanchesPage } from '../pages/Connected/RanchesPage'
+import { ImportWorkspace } from '../pages/Connected/ImportWorkspace'
+import { HistoricalSyncWorkspace } from '../pages/Connected/HistoricalSyncWorkspace'
+import { OwnAffiliations } from '../pages/Connected/OwnAffiliations'
+import { OwnRanchWorkspace } from '../pages/Connected/OwnRanchWorkspace'
+import { NutritionWorkspace } from '../pages/Connected/NutritionWorkspace'
+import { ConnectedAffiliatedRanches } from '../pages/AffiliatedRanches/ConnectedAffiliatedRanches'
 import { useSession, useSessionLifecycle } from '../api/useSession'
 import { apiSession } from '../api/browserSession'
-import { AffiliationApplications } from '../pages/AffiliationApplications/AffiliationApplications'
-import { AffiliationWithdrawals } from '../pages/AffiliationWithdrawals/AffiliationWithdrawals'
+import { ConnectedAffiliations } from '../pages/AffiliationApplications/ConnectedAffiliations'
 import { DuplicateReviews } from '../pages/DuplicateReviews/DuplicateReviews'
-import { InstitutionalArchive } from '../pages/InstitutionalArchive/InstitutionalArchive'
+import { ConnectedInstitutionalArchive } from '../pages/InstitutionalArchive/ConnectedInstitutionalArchive'
 import { InstitutionalData } from '../pages/InstitutionalData/InstitutionalData'
-import { InstitutionalHistory } from '../pages/InstitutionalHistory/InstitutionalHistory'
-import { RequestDetail } from '../pages/RequestDetail/RequestDetail'
-import { RequestsPage } from '../pages/Requests/RequestsPage'
-import { getSummaryPeriod } from '../features/association/period'
+import { ConnectedInstitutionalHistory } from '../pages/InstitutionalHistory/ConnectedInstitutionalHistory'
+import { ConnectedRequests } from '../pages/Requests/ConnectedRequests'
+import { ConnectedCorrections } from '../pages/Requests/ConnectedCorrections'
+import { ConnectedBirthReviews } from '../pages/Requests/ConnectedBirthReviews'
+import { associationSelection } from '../features/association/activeAssociation'
+import { ConnectedSummary } from '../pages/Summary/ConnectedSummary'
 import { Summary } from '../pages/Summary/Summary'
-import { Team } from '../pages/Team/Team'
+import { ConnectedTeam } from '../pages/Team/ConnectedTeam'
 import type { SummaryData } from '../features/association/types'
+import type { Membership } from '../api/types'
 import { accessRoutes, accountRoutes, dataRoutes } from './routes'
 import styles from './App.module.css'
 
-function ProtectedPortal({ hash, summaryByPeriod }: { hash: string } & { summaryByPeriod?: Readonly<Record<string, SummaryData>> }) {
-  const [period] = useState(getSummaryPeriod)
+function requestRoute(hash: string) {
+  return /^#solicitudes\/(?:([^/]+)\/)?([^/]+)$/.exec(hash)
+}
+
+function archiveRoute(hash: string) {
+  return /^#ranchos-afiliados\/archivo\/([^/]+)\/([^/]+)$/.exec(hash)
+}
+
+function ProtectedPortal({ hash, memberships, summaryByPeriod }: {
+  hash: string
+  memberships: readonly Membership[]
+  summaryByPeriod?: Readonly<Record<string, SummaryData>>
+}) {
+  const [selectedAssociation, setSelectedAssociation] = useState(() => requestRoute(hash)?.[1] ?? archiveRoute(hash)?.[1])
+  const { choices: associations, active: defaultAssociation } = associationSelection(memberships, selectedAssociation)
   const duplicatesOpen = hash === '#solicitudes/duplicados'
-  const detailOpen = hash.startsWith('#solicitudes/') && !duplicatesOpen
+  const correctionsOpen = hash === '#solicitudes/correcciones'
+  const birthsOpen = hash === '#solicitudes/partos'
+  const syncOpen = hash === '#solicitudes/sincronizacion'
+  const detailOpen = hash.startsWith('#solicitudes/') && !duplicatesOpen && !correctionsOpen && !birthsOpen && !syncOpen
+  const detail = detailOpen ? requestRoute(hash) : null
+  const archiveDetail = archiveRoute(hash)
+  const linkedAssociation = detail?.[1] ?? archiveDetail?.[1]
+  const association = linkedAssociation === undefined ? defaultAssociation : associations.find(({ id }) => id === linkedAssociation)
+  const requestId = detailOpen ? detail?.[2] ?? 'no-disponible' : undefined
   const listOpen = hash === '#solicitudes'
-  const inRequests = detailOpen || listOpen || duplicatesOpen
+  const inRequests = detailOpen || listOpen || duplicatesOpen || correctionsOpen || birthsOpen || syncOpen
   const ranchesOpen = hash === '#ranchos-afiliados'
-  const archiveOpen = hash === '#ranchos-afiliados/archivo'
+  const ownRanchesOpen = hash === '#ranchos-propios'
+  const archiveOpen = hash === '#ranchos-afiliados/archivo' || Boolean(archiveDetail)
   const applicationsOpen = hash === '#afiliaciones'
   const withdrawalsOpen = hash === '#afiliaciones/bajas'
+  const ownAffiliationsOpen = hash === '#afiliaciones/propias'
   const inAffiliations = applicationsOpen || withdrawalsOpen
   const teamInvitationsOpen = hash === '#equipo/invitaciones'
   const teamOpen = teamInvitationsOpen || hash === '#equipo'
@@ -37,13 +68,29 @@ function ProtectedPortal({ hash, summaryByPeriod }: { hash: string } & { summary
   const accessView = accessRoutes[hash as keyof typeof accessRoutes]
   const accountRoute = accountRoutes[hash as keyof typeof accountRoutes]
   const dataRoute = dataRoutes[hash as keyof typeof dataRoutes]
+  const institutionalPage = !accessView && !accountRoute && !syncOpen && !ownRanchesOpen && !ownAffiliationsOpen &&
+    (!dataRoute || ['indicators', 'exports'].includes(dataRoute.view))
   const contentId = accessView ? 'acceso' : accountRoute ? 'cuenta' : dataRoute ? 'datos' : detailOpen ? 'solicitud-detalle' :
-    listOpen ? 'solicitudes-lista' : duplicatesOpen ? 'posibles-duplicados' : archiveOpen ? 'archivo-institucional' : ranchesOpen ? 'ranchos-afiliados' :
-      applicationsOpen ? 'afiliaciones-incorporaciones' : withdrawalsOpen ? 'afiliaciones-bajas' :
+    listOpen ? 'solicitudes-lista' : correctionsOpen ? 'solicitudes-correcciones' : birthsOpen ? 'solicitudes-partos' :
+      syncOpen ? 'revision-sincronizacion' : duplicatesOpen ? 'posibles-duplicados' : ownRanchesOpen ? 'ranchos-propios' :
+      archiveOpen ? 'archivo-institucional' : ranchesOpen ? 'ranchos-afiliados' :
+      applicationsOpen ? 'afiliaciones-incorporaciones' : withdrawalsOpen ? 'afiliaciones-bajas' : ownAffiliationsOpen ? 'afiliaciones-propias' :
         teamOpen ? 'equipo' : historyOpen ? 'historial' : 'resumen'
   const activeSection = accountRoute ? 'account' : dataRoute ? 'data' : inRequests ? 'requests' :
-    ranchesOpen || archiveOpen ? 'ranches' : inAffiliations ? 'affiliations' : teamOpen ? 'team' : historyOpen ? 'history' : 'summary'
+    ranchesOpen || archiveOpen || ownRanchesOpen ? 'ranches' : inAffiliations || ownAffiliationsOpen ? 'affiliations' :
+      teamOpen ? 'team' : historyOpen ? 'history' : 'summary'
 
+
+  useEffect(() => {
+    const followRequestLink = () => {
+      const scope = requestRoute(window.location.hash)?.[1] ?? archiveRoute(window.location.hash)?.[1]
+      if (scope && memberships.some((item) => item.scope_type === 'ASSOCIATION' && item.scope_id === scope)) {
+        setSelectedAssociation(scope)
+      }
+    }
+    window.addEventListener('hashchange', followRequestLink)
+    return () => window.removeEventListener('hashchange', followRequestLink)
+  }, [memberships])
 
   useEffect(() => {
     if (!hash) return
@@ -63,25 +110,41 @@ function ProtectedPortal({ hash, summaryByPeriod }: { hash: string } & { summary
       }}>Ir al contenido</a>
       {accessView ? <Access view={accessView} /> : <Sidebar active={activeSection} />}
       <div className={styles.content}>
-      {!ranchesOpen && !accountRoute && dataRoute?.view !== 'inventory' && <p className={styles.availability} role="status">Esta sección todavía no está conectada a un servicio disponible. Puedes consultar tus ranchos, inventario y cuenta.</p>}
-      <div className={styles.portalView} hidden={contentId !== 'resumen'}>
-        <Summary dataByPeriod={summaryByPeriod} />
-      </div>
-      <div className={styles.portalView} hidden={!listOpen}>
-        <RequestsPage requests={[]} initialPeriod={period} />
-      </div>
-      {ranchesOpen && <RanchesPage />}
-      {archiveOpen && <InstitutionalArchive />}
-      {applicationsOpen && <AffiliationApplications cases={[]} decisions={{}} />}
-      {withdrawalsOpen && <AffiliationWithdrawals cases={[]} decisions={{}} />}
-      {teamOpen && <Team ranches={[]} members={[]} invitations={[]} showInvitations={teamInvitationsOpen} />}
-      <div className={styles.portalView} hidden={!historyOpen}>
-        <InstitutionalHistory movements={[]} initialPeriod={period} />
-      </div>
-      {detailOpen && <RequestDetail />}
-      {duplicatesOpen && <DuplicateReviews />}
+      {institutionalPage && association && (
+        <div className={styles.associationContext}>
+          {associations.length > 1
+            ? <label>Asociación activa
+                <select value={association.id} onChange={(event) => {
+                  setSelectedAssociation(event.target.value)
+                  if (detailOpen) window.location.hash = '#solicitudes'
+                  if (archiveDetail) window.location.hash = '#ranchos-afiliados/archivo'
+                }}>
+                  {associations.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+            : <p>Asociación activa <strong>{association.name}</strong></p>}
+        </div>
+      )}
+      {contentId === 'resumen' && (summaryByPeriod ? <Summary dataByPeriod={summaryByPeriod} /> :
+        <ConnectedSummary key={association?.id} associationId={association?.id} />)}
+      {(listOpen || detailOpen) && <ConnectedRequests key={association?.id} associationId={association?.id}
+        requestId={requestId} />}
+      {correctionsOpen && <ConnectedCorrections key={association?.id} associationId={association?.id} />}
+      {birthsOpen && <ConnectedBirthReviews key={association?.id} associationId={association?.id} />}
+      {syncOpen && <HistoricalSyncWorkspace />}
+      {ranchesOpen && <ConnectedAffiliatedRanches key={association?.id} associationId={association?.id} />}
+      {ownRanchesOpen && <OwnRanchWorkspace />}
+      {archiveOpen && <ConnectedInstitutionalArchive key={`${association?.id}:${archiveDetail?.[2] ?? ''}`}
+        associationId={association?.id} initialArchiveId={archiveDetail?.[2]} />}
+      {inAffiliations && <ConnectedAffiliations key={association?.id} associationId={association?.id} showWithdrawals={withdrawalsOpen} />}
+      {ownAffiliationsOpen && <OwnAffiliations />}
+      {teamOpen && <ConnectedTeam key={association?.id} associationId={association?.id} showInvitations={teamInvitationsOpen} />}
+      {historyOpen && <ConnectedInstitutionalHistory key={association?.id} associationId={association?.id} />}
+      {duplicatesOpen && <DuplicateReviews key={association?.id} associationId={association?.id} />}
       {accountRoute && <Account view={accountRoute.view} />}
-      {dataRoute && (dataRoute.view === 'inventory' ? <RanchesPage inventory /> : <InstitutionalData view={dataRoute.view} />)}
+      {dataRoute && (dataRoute.view === 'inventory' ? <RanchesPage inventory /> : dataRoute.view === 'imports' ? <ImportWorkspace /> :
+        dataRoute.view === 'nutrition' ? <NutritionWorkspace /> :
+        <InstitutionalData key={association?.id} associationId={association?.id} view={dataRoute.view} />)}
       </div>
     </div>
   )
@@ -105,7 +168,8 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
   return <>
     {(blocked || accessView) && <Access key={blocked && accessView !== 'login' ? 'locked' : accessView} view={blocked ? accessView === 'login' ? 'login' : 'reauth' : accessView || 'login'} />}
     <div className={styles.protected} hidden={blocked || Boolean(accessView)} inert={blocked || Boolean(accessView)} key={session.user?.id}>
-      <ProtectedPortal hash={blocked || accessView ? protectedHash : hash} summaryByPeriod={summaryByPeriod} />
+      <ProtectedPortal hash={blocked || accessView ? protectedHash : hash} memberships={session.user?.memberships ?? []}
+        summaryByPeriod={summaryByPeriod} />
     </div>
   </>
 }

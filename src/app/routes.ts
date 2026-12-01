@@ -23,6 +23,8 @@ export const dataRoutes = {
   '#datos': { view: 'indicators', label: 'Indicadores' },
   '#datos/inventario': { view: 'inventory', label: 'Inventario por corte' },
   '#datos/exportaciones': { view: 'exports', label: 'Exportaciones' },
+  '#datos/importaciones': { view: 'imports', label: 'Importaciones XLSX' },
+  '#datos/nutricion': { view: 'nutrition', label: 'Nutrición' },
   '#datos/sin-conexion': { view: 'offline', label: 'Consulta sin conexión' },
 } as const
 

@@ -19,7 +19,7 @@ const icons = {
 
 const navigation = [
   { icon: 'requests', label: 'Solicitudes', href: '#solicitudes' },
-  { icon: 'ranches', label: 'Ranchos autorizados', href: '#ranchos-afiliados' },
+  { icon: 'ranches', label: 'Ranchos afiliados', href: '#ranchos-afiliados' },
   { icon: 'affiliations', label: 'Afiliaciones', href: '#afiliaciones' },
   { icon: 'team', label: 'Equipo', href: '#equipo' },
   { icon: 'history', label: 'Historial', href: '#historial' },
