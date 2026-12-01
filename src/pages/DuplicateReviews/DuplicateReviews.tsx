@@ -108,7 +108,6 @@ function DuplicateComparison({ review, associationId, refresh, onResolved, close
 }) {
   const { user } = useSession()
   const ownCapture = review.captura.actor_id === user?.id
-  const hasUnavailableEvidence = review.primer_envio.evidence_ids.length > 0 || review.captura.evidence_ids.length > 0
   const differences = birthDifferences(review.primer_envio, review.captura)
   return <>
     <div className={styles.reviewHeading}>
@@ -137,8 +136,7 @@ function DuplicateComparison({ review, associationId, refresh, onResolved, close
           <p>La captura sigue pendiente de revisión institucional.</p>}
       </div>
     )}
-    {review.status === 'UNDER_REVIEW' && (ownCapture ? <p>La revisión debe resolverla alguien distinto de quien registró la captura.</p> :
-      hasUnavailableEvidence ? <p>La revisión permanece pendiente hasta que se pueda consultar la evidencia de ambas capturas.</p> : <>
+    {review.status === 'UNDER_REVIEW' && (ownCapture ? <p>La revisión debe resolverla alguien distinto de quien registró la captura.</p> : <>
       {review.captura.revision_institucional && <p>Si los partos son distintos, la captura aún requerirá la revisión institucional.</p>}
       <ReviewResolutionForm path={duplicateResolutionPath(associationId, review.ranch_id, review.id)} version={review.version} firstResourceVersion={review.primer_envio.version}
         decisions={duplicateDecisions} onResolved={onResolved} refresh={refresh} />
@@ -168,7 +166,7 @@ function Submission({ title, submission, receivedAt }: {
         ] }))} />
       <h4>Evidencia</h4>
       {submission.evidence_ids.length ? <ul className={styles.evidence}>
-        {submission.evidence_ids.map((id, index) => <li key={id}><ReviewEvidenceNotice position={index + 1} /></li>)}
+        {submission.evidence_ids.map((id, index) => <li key={id}><ReviewEvidenceNotice id={id} position={index + 1} /></li>)}
       </ul> : <p>Sin evidencia registrada.</p>}
     </section>
   )

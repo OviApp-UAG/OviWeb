@@ -162,8 +162,8 @@ function ChangeValue({ value, field, childFolios }: { value: unknown; field: str
     const previous = 'old_file_id' in value && typeof value.old_file_id === 'string' ? value.old_file_id : undefined
     const proposed = 'new_file_id' in value && typeof value.new_file_id === 'string' ? value.new_file_id : undefined
     return <div>
-      {previous && <ReviewEvidenceNotice position={1} label="Archivo actual" />}
-      {proposed && <ReviewEvidenceNotice position={2} label="Archivo propuesto" />}
+      {previous && <ReviewEvidenceNotice id={previous} position={1} label="Archivo actual" />}
+      {proposed && <ReviewEvidenceNotice id={proposed} position={2} label="Archivo propuesto" />}
     </div>
   }
   if (field === 'gestacion_id') return value ? 'Cambiar la gestación asociada al parto' : 'Quitar la gestación asociada al parto'
@@ -193,9 +193,9 @@ function CorrectionRecord({ request, userId, associationId, refresh, onResolved 
   const resolutionReason = birth?.resolution_reason ?? consolidation?.resolution?.motivo
   const resolution = correctionResolution(associationId, request)
   const changes = birth?.proposed_changes ?? []
-  const hasComparableOriginal = ranchDate(birth?.birth_date) !== '—' &&
-    changes.length > 0 && changes.every(({ field }) => field === 'fecha_efectiva')
-  const canCompare = hasComparableOriginal && !resolution.changed && request.evidence_ids.length === 0
+  const hasComparableOriginal = consolidation ? Boolean(consolidation.canonical_folio && consolidation.duplicate_folio) :
+    ranchDate(birth?.birth_date) !== '—' && changes.length > 0 && changes.every(({ field }) => field === 'fecha_efectiva')
+  const canCompare = hasComparableOriginal && !resolution.changed
 
   return (
     <>
@@ -203,7 +203,8 @@ function CorrectionRecord({ request, userId, associationId, refresh, onResolved 
         <div><dt>Solicitante</dt><dd>{birth?.requested_by?.nombre || consolidation?.requested_by_name || 'Nombre no disponible'}</dd></div>
         <div><dt>Fecha de solicitud</dt><dd><time dateTime={request.created_at}>{requestDate(request.created_at)}</time></dd></div>
         {birth && <><div><dt>Folio de la madre</dt><dd>{birth.madre_folio || 'Folio no disponible'}</dd></div>
-          <div><dt>Fecha del parto</dt><dd>{ranchDate(birth.birth_date)}</dd></div></>}
+          <div><dt>{request.status === 'APPROVED' ? 'Fecha original del parto' : 'Fecha del parto'}</dt>
+            <dd>{ranchDate(birth.birth_date)}</dd></div></>}
         {birth && request.status === 'PENDING' && <div><dt>Atención prevista</dt>
           <dd><time dateTime={birth.attention_due_at}>{requestDate(birth.attention_due_at)}</time></dd></div>}
       </dl>
@@ -227,7 +228,7 @@ function CorrectionRecord({ request, userId, associationId, refresh, onResolved 
           <section className={`${ui.panel} ${detailStyles.requestCard}`}>
             <h2>Evidencia</h2>
             {request.evidence_ids.length > 0 && <ul>{request.evidence_ids.map((id, index) =>
-              <li key={id}><ReviewEvidenceNotice position={index + 1} /></li>)}</ul>}
+              <li key={id}><ReviewEvidenceNotice id={id} position={index + 1} /></li>)}</ul>}
             {request.sin_evidencia_motivo && <p>{request.sin_evidencia_motivo}</p>}
             {!request.evidence_ids.length && !request.sin_evidencia_motivo && <p>Esta solicitud no tiene archivos adjuntos.</p>}
           </section>
@@ -244,7 +245,7 @@ function CorrectionRecord({ request, userId, associationId, refresh, onResolved 
           {birth?.escalation_due && <p>La solicitud requiere atención del administrador.</p>}
           {birth?.reminder_due && !birth.escalation_due && <p>La solicitud tiene un recordatorio de atención pendiente.</p>}
           {resolution.changed && <p>El parto cambió desde la solicitud. Para aprobar una corrección se requiere revisar una propuesta sobre la versión vigente.</p>}
-          {!canCompare && <p>La solicitud permanece pendiente hasta que se pueda comparar el registro y consultar la evidencia disponible en el ámbito institucional.</p>}
+          {!canCompare && <p>La solicitud permanece pendiente hasta que se pueda comparar con la versión vigente.</p>}
           {userId === requesterId ? <p>La decisión corresponde a un revisor distinto del solicitante.</p> :
             canCompare && <ReviewResolutionForm embedded path={resolution.path} version={request.version} resourceVersion={resolution.resourceVersion}
               decisions={resolution.decisions} refresh={refresh} onResolved={onResolved} />}

@@ -20,11 +20,13 @@ export type AffiliationRequest = {
   resource_id: string
   status: RequestStatus
   requested_at: string
+  withdrawal_due_at?: string | null
   requested_by: Participant | null
   resolved_at: string | null
   resolved_by: Participant | null
   motivo: string | null
   resolution_reason: string | null
+  evidence_ids?: string[]
   proposed_changes: { field: string; value: unknown }[]
 }
 

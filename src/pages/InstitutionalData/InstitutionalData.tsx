@@ -8,6 +8,7 @@ import ui from '../../components/ui/ui.module.css'
 import { DataNavigation } from '../Connected/DataNavigation'
 import { Pager, ResourceState } from '../Connected/ResourceState'
 import { RanchExports } from './RanchExports'
+import { OfflineCopies } from './OfflineCopies'
 import { RanchReports } from './RanchReports'
 import styles from './InstitutionalData.module.css'
 
@@ -18,12 +19,12 @@ export function InstitutionalData({ view, associationId }: { view: DataView; ass
   const association = session.user?.memberships.find((item) => item.scope_type === 'ASSOCIATION' && item.scope_id === associationId)
   const permissions = new Set(Array.isArray(association?.permissions) ? association.permissions : [])
   const canReadRanches = permissions.has('affiliation.read_shared')
-  const canReadReport = view === 'exports' ? permissions.has('export.read_allowed') :
+  const canReadReport = view === 'offline' ? permissions.has('animal.read') : view === 'exports' ? permissions.has('export.read_allowed') :
     permissions.has('animal.read') || permissions.has('finance.view')
 
   function report(ranch: Ranch, id: string) {
     const scopePath = `/associations/${encodeURIComponent(id)}/ranches/${encodeURIComponent(ranch.id)}`
-    if (view === 'exports') return <RanchExports key={ranch.id} ranch={ranch} associationId={id} scopePath={scopePath} />
+    if (view === 'exports') return <RanchExports key={ranch.id} ranch={ranch} associationId={id} scopePath={scopePath} permissions={permissions} />
     return <RanchReports key={ranch.id} ranch={ranch} permissions={permissions} scopePath={scopePath} />
   }
 
@@ -31,8 +32,9 @@ export function InstitutionalData({ view, associationId }: { view: DataView; ass
     <header className={ui.pageHeader}><div><h1>Reportes y datos</h1><p>Consulta los datos compartidos con la asociación activa.</p></div></header>
     <DataNavigation view={view} associationId={associationId} />
     {!associationId || !association ? <p>Selecciona una asociación para consultar sus reportes.</p> :
-      view === 'offline' ? <p>La API aún no ofrece copias institucionales protegidas con vigencia y revocación para el portal.</p> :
       !canReadRanches || !canReadReport ? <p>Tu perfil no tiene permiso para consultar esta sección.</p> :
+      view === 'offline' && session.user ? <OfflineCopies key={`${session.user.id}:${associationId}`}
+        userId={session.user.id} associationId={associationId} canReadBirths={permissions.has('birth.read')} /> :
       <AssociationRanches key={`${session.user?.id}:${session.generation}:${associationId}`} associationId={associationId}
         render={(ranch) => report(ranch, associationId)} />}
   </main>

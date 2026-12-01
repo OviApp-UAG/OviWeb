@@ -3,13 +3,8 @@ import { accountRoutes } from '../../app/routes'
 import type { AccountView } from '../../app/routes'
 import ui from '../../components/ui/ui.module.css'
 import { ConnectedPrivacy } from './ConnectedPrivacy'
+import { ContactChangeForm, PasswordChangeForm, SecondFactorSettings } from './SecurityForms'
 import styles from './Account.module.css'
-
-const unavailableSecurity = [
-  { id: 'password-title', title: 'Cambiar contraseña', message: 'El cambio de contraseña aún no está disponible desde el portal.' },
-  { id: 'contact-title', title: 'Cambiar datos de contacto', message: 'El cambio de teléfono o correo aún no está disponible desde el portal.' },
-  { id: 'mfa-title', title: 'Autenticador', message: 'La configuración de un segundo factor aún no está disponible desde el portal.' },
-]
 
 export function Account({ view }: { view: AccountView }) {
   return (
@@ -24,10 +19,9 @@ export function Account({ view }: { view: AccountView }) {
       </nav>
       {view === 'profile' && <Profile />}
       {view === 'security' && <div className={styles.grid}>
-        {unavailableSecurity.map(({ id, title, message }) => <section key={id} className={`${ui.panel} ${styles.panel}`} aria-labelledby={id}>
-          <h2 id={id}>{title}</h2>
-          <p>{message}</p>
-        </section>)}
+        <PasswordChangeForm />
+        <ContactChangeForm />
+        <SecondFactorSettings />
         <Sessions />
       </div>}
       {view === 'invitations' && <Invitations />}

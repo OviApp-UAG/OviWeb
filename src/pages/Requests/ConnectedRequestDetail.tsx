@@ -4,6 +4,7 @@ import { apiSession } from '../../api/browserSession'
 import { ApiError } from '../../api/session'
 import { useSession } from '../../api/useSession'
 import ui from '../../components/ui/ui.module.css'
+import { ReviewEvidenceNotice } from '../Connected/ReviewEvidenceNotice'
 import { archiveHref } from '../InstitutionalArchive/archive'
 import styles from '../RequestDetail/RequestDetail.module.css'
 import { requestDate, requestDecision, requestKind, statuses } from './affiliationRequests'
@@ -60,12 +61,20 @@ export function ConnectedRequestDetail({ associationId, request, ranchName, refr
           <section className={`${ui.panel} ${styles.requestCard}`}>
             <h2>Cambio solicitado</h2>
             <p>{request.kind === 'WITHDRAWAL' ? 'Terminar la afiliación del rancho con la asociación.' : 'Afiliar el rancho a la asociación.'}</p>
-            {request.kind === 'WITHDRAWAL' && request.status === 'PENDING' && <p>La baja se hace efectiva al confirmarse o al cumplirse cinco días hábiles desde su recepción. La fecha límite exacta aún no está disponible.</p>}
+            {request.kind === 'WITHDRAWAL' && request.status === 'PENDING' && <>
+              <p>La baja se hace efectiva al confirmarse o al cumplirse cinco días hábiles desde su recepción.</p>
+              {request.withdrawal_due_at && <p>Fecha límite: <time dateTime={request.withdrawal_due_at}>{requestDate(request.withdrawal_due_at)}</time></p>}
+            </>}
             {Array.isArray(sections) && sections.length > 0 && (
               <p>Secciones solicitadas: {sections.filter((item): item is string => typeof item === 'string').map((item) => sectionLabels[item] ?? item).join(', ')}.</p>
             )}
             {typeof terms === 'string' && request.kind === 'AFFILIATION' && <p>Versión de las condiciones registradas al solicitar la afiliación: {terms}</p>}
             {request.motivo && <p>Motivo: {request.motivo}</p>}
+            {Boolean(request.evidence_ids?.length) && <>
+              <h3>Evidencia</h3>
+              <ul>{request.evidence_ids?.map((id, index) =>
+                <li key={id}><ReviewEvidenceNotice id={id} position={index + 1} /></li>)}</ul>
+            </>}
           </section>
           {request.status !== 'PENDING' && (
             <section className={`${ui.panel} ${styles.requestCard}`}>

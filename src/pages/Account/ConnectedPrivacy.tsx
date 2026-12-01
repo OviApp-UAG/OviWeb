@@ -10,9 +10,6 @@ import { Pager, ResourceState } from '../Connected/ResourceState'
 import styles from './Account.module.css'
 
 const requestsPath = '/privacy-requests/'
-const noticeVersion = import.meta.env.VITE_PRIVACY_NOTICE_VERSION?.trim()
-const noticeUrl = import.meta.env.VITE_PRIVACY_NOTICE_URL?.trim()
-const publishedNotice = noticeVersion && !noticeVersion.toLowerCase().startsWith('dev-') && noticeUrl && /^https:\/\/[^\s/]+/i.test(noticeUrl)
 const requestTypes = {
   ACCESS: 'Consultar mis datos', RECTIFICATION: 'Corregir mis datos', CANCELLATION: 'Solicitar la cancelación de mis datos',
   OPPOSITION: 'Oponerme al uso de mis datos', DISSOCIATION: 'Separar mis datos de mi identidad',
@@ -72,9 +69,7 @@ function PersonalPrivacy() {
     }} />
     <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="notice-title">
       <h2 id="notice-title">Aviso de privacidad</h2>
-      {publishedNotice
-        ? <p><a href={noticeUrl}>Consultar el aviso de privacidad</a></p>
-        : <p>El aviso completo y el contacto del responsable están pendientes de publicación.</p>}
+      <p><a href="/aviso-privacidad-pruebas.html" target="_blank" rel="noreferrer">Consultar el uso de datos en el portal</a></p>
     </section>
     <section className={styles.wide} aria-labelledby="privacy-history-title">
       <h2 id="privacy-history-title">Seguimiento de solicitudes</h2>

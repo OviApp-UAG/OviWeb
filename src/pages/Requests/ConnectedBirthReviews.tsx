@@ -65,9 +65,8 @@ function BirthInbox({ associationId, userId }: { associationId: string; userId?:
           item.raza_codigo ?? '—', item.color_codigo ?? '—', item.peso_nacimiento_kg ?? '—'] }))} />
       <h3>Evidencia</h3>
       {selected.captura.evidence_ids.length ? <ul>{selected.captura.evidence_ids.map((id, index) =>
-        <li key={id}><ReviewEvidenceNotice position={index + 1} /></li>)}</ul> : <p>Esta captura no tiene archivos adjuntos.</p>}
+        <li key={id}><ReviewEvidenceNotice id={id} position={index + 1} /></li>)}</ul> : <p>Esta captura no tiene archivos adjuntos.</p>}
       {selected.captura.actor_id === userId ? <p>La decisión corresponde a una persona distinta de quien hizo la captura.</p> :
-        selected.captura.evidence_ids.length > 0 ? <p>La captura permanece pendiente hasta que se pueda consultar su evidencia.</p> :
         <ReviewResolutionForm path={`${base}/ranches/${encodeURIComponent(selected.ranch_id)}/birth-reviews/${encodeURIComponent(selected.id)}/resolve/`}
           version={selected.version} decisions={decisions} refresh={refresh} onResolved={() => {
             setSelectedId(''); setSaved(true); refresh()

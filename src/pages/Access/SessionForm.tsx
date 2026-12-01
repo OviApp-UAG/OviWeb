@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { apiSession } from '../../api/browserSession'
+import { ApiError } from '../../api/session'
 import { useSession } from '../../api/useSession'
 import { PortalForm } from '../../components/PortalForm/PortalForm'
 import styles from './Access.module.css'
@@ -24,7 +25,12 @@ export function SessionForm({ reauthenticate = false }: { reauthenticate?: boole
         else if (window.location.hash.startsWith('#acceso')) window.location.hash = '#cuenta'
       }).catch((cause: unknown) => {
         setPassword('')
-        setError(cause instanceof Error ? cause.message : 'No se pudo iniciar sesión.')
+        if (!reauthenticate && cause instanceof ApiError && cause.code === 'SECOND_FACTOR_REQUIRED') {
+          window.location.hash = '#acceso/segundo-factor'
+          return
+        }
+        setError(cause instanceof ApiError && cause.status === 401 ? 'El usuario o la contraseña no coinciden.' :
+          cause instanceof Error ? cause.message : 'No se pudo iniciar sesión.')
       }).finally(() => setBusy(false))
     }}>
       {!reauthenticate && <label>Teléfono o correo<input required value={identifier} onChange={(event) => setIdentifier(event.target.value)} autoComplete="username" maxLength={254} /></label>}

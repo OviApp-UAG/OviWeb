@@ -10,10 +10,7 @@ import styles from './InstitutionalData.module.css'
 
 const sections = [
   { id: 'ANIMALS', label: 'Animales', permissions: ['animal.read'] },
-  { id: 'STAYS', label: 'Permanencias', permissions: ['animal.read', 'movement.read'] },
-  { id: 'MEASUREMENTS', label: 'Mediciones', permissions: ['measurement.read'] },
-  { id: 'REPRODUCTION', label: 'Reproducción', permissions: ['reproduction.read', 'birth.read'] },
-  { id: 'HEALTH', label: 'Sanidad', permissions: ['health.read'] },
+  { id: 'REPRODUCTION', label: 'Nacimientos', permissions: ['reproduction.read', 'birth.read'] },
   { id: 'FINANCES', label: 'Finanzas', permissions: ['finance.view'] },
 ] as const
 type Section = (typeof sections)[number]['id']
@@ -26,13 +23,17 @@ type Manifest = {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const xlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
-export function RanchExports({ ranch, associationId, scopePath }: {
-  ranch: { id: string; name: string }; associationId: string; scopePath: string
+export function RanchExports({ ranch, associationId, scopePath, permissions }: {
+  ranch: { id: string; name: string }; associationId: string; scopePath: string; permissions: ReadonlySet<string>
 }) {
   const [reference, setReference] = useState('')
   const [id, setId] = useState('')
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [cut, setCut] = useState(() => new Date().toISOString().slice(0, 10))
+  const [selection, setSelection] = useState<Section[]>([])
+  const creation = useRef<AbortController>(undefined)
   const path = `${scopePath}/exports/`
   const detailPath = `${path}${encodeURIComponent(id)}/`
   const result = useResource<Manifest>(id ? detailPath : undefined, revision)
@@ -40,19 +41,54 @@ export function RanchExports({ ranch, associationId, scopePath }: {
   const belongsToRanch = manifest?.id === id && manifest.alcance?.tipo === 'RANCH' && manifest.alcance.ranch_id === ranch.id &&
     manifest.alcance.association_id === associationId
   const setExport = (exportId: string) => { setError(''); setId(exportId); setRevision((value) => value + 1) }
+  const available = sections.filter(({ permissions: grants }) => grants.every((grant) => permissions.has(grant)))
+  const selected = selection.filter((value) => available.some(({ id: section }) => section === value))
+  useEffect(() => () => creation.current?.abort(), [])
+
+  async function prepareExport() {
+    if (!cut || !selected.length || creation.current) return
+    const controller = new AbortController()
+    creation.current = controller
+    setBusy(true)
+    setError('')
+    try {
+      const { data } = await apiSession.request<Manifest>(path, {
+        method: 'POST', body: { fecha_corte: cut, sections: selected }, signal: controller.signal,
+      })
+      if (!controller.signal.aborted) setExport(data.id)
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'No se pudo preparar la exportación.')
+    } finally {
+      creation.current = undefined
+      if (!controller.signal.aborted) setBusy(false)
+    }
+  }
 
   return <section className={`${ui.panel} ${styles.filters}`}>
     <h2>Exportaciones · {ranch.name}</h2>
-      <p>Abre una exportación guardada para descargar sus archivos. La API institucional requiere su referencia para consultarla.</p>
+      {available.length ? <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void prepareExport() }}>
+        <label>Fecha de corte <input type="date" value={cut} onChange={(event) => setCut(event.target.value)} required disabled={busy} /></label>
+        <fieldset className={styles.fields} disabled={busy}>
+          <legend>Secciones para exportar</legend>
+          {available.map(({ id: section, label }) => <label key={section}>
+            <input type="checkbox" checked={selected.includes(section)}
+              onChange={(event) => setSelection((current) => event.target.checked ? [...current, section] : current.filter((item) => item !== section))} />
+            {label}
+          </label>)}
+        </fieldset>
+        <button type="submit" disabled={busy || !selected.length}>{busy ? 'Preparando…' : 'Preparar exportación'}</button>
+      </form> : <p>Tu perfil no tiene secciones autorizadas para exportar en este rancho.</p>}
       <details><summary>Abrir una exportación anterior</summary><form className={styles.form} onSubmit={(event) => {
         event.preventDefault()
+        if (busy) return
         const value = reference.trim().toLowerCase()
         if (!uuid.test(value)) { setError('Escribe una referencia de exportación válida.'); return }
         setExport(value)
       }}>
-        <label>Referencia guardada<input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={40} required /></label>
-        <button>Abrir exportación</button>
-      </form>{error && <p role="alert">{error}</p>}</details>
+        <label>Referencia guardada<input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={40} required disabled={busy} /></label>
+        <button disabled={busy}>Abrir exportación</button>
+      </form></details>
+      {error && <p role="alert">{error}</p>}
       <ResourceState {...result} retry={() => setRevision((value) => value + 1)} />
       {manifest && !belongsToRanch && <p role="alert">La respuesta no corresponde a la exportación ni al rancho elegidos.</p>}
       {manifest && belongsToRanch && <ExportManifest key={manifest.id} manifest={manifest} path={detailPath} />}

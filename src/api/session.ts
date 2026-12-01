@@ -140,12 +140,16 @@ export class SessionClient {
     }
     return this.startup
   }
-  async login(identifier: string, password: string) {
+  login(identifier: string, password: string) {
+    return this.signIn('/auth/login/', { identifier, password, client_type: 'WEB', device_id: this.runtime.deviceId(), device_name: 'Portal web' })
+  }
+  completeSecondFactor(code: string) {
+    return this.signIn('/auth/mfa/login/confirm/', { code })
+  }
+  private async signIn(path: string, body: object) {
     const epoch = ++this.epoch
     await this.runtime.lock(async () => {
-      const result = await this.send<SessionTokens>('/auth/login/', { method: 'POST', body: {
-        identifier, password, client_type: 'WEB', device_id: this.runtime.deviceId(), device_name: 'Portal web',
-      } })
+      const result = await this.send<SessionTokens>(path, { method: 'POST', body })
       const profile = await this.send<OwnUser>('/auth/me/', {}, result.data.access_token)
       if (epoch !== this.epoch) throw new ApiError(401, 'La sesión cambió. Vuelve a intentar.')
       this.adopt({ ...result.data, user: profile.data }, true)

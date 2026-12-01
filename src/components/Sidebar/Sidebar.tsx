@@ -94,7 +94,7 @@ export function Sidebar({ active = 'summary', membership }: {
           </ul>
         </nav>
         <div className={styles.sidebarFooter}>
-          <button className={styles.sidebarItem} type="button" disabled><Icon name="help" /> Ayuda</button>
+          <a className={styles.sidebarItem} href="#ayuda" onClick={() => setMenuOpen(false)}><Icon name="help" /> Ayuda</a>
           <button className={styles.sidebarItem} type="button" disabled={closing} onClick={() => { setClosing(true); void apiSession.logout().then(() => { window.location.hash = '#acceso' }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'No se pudo cerrar la sesión.')).finally(() => setClosing(false)) }}><Icon name="access" /> {closing ? 'Cerrando sesión…' : 'Cerrar sesión'}</button>
           {error && <p role="alert">{error}</p>}
           <a className={`${styles.sidebarItem} ${styles.sidebarProfile}`} href="#cuenta" aria-current={active === 'account' ? 'page' : undefined} onClick={() => setMenuOpen(false)}>

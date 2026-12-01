@@ -12,7 +12,7 @@ export function DataNavigation({ view, associationId }: {
   const visible: Record<DataView, boolean> = {
     indicators: permissions.includes('animal.read') || permissions.includes('finance.view'),
     exports: permissions.includes('export.read_allowed'),
-    offline: false,
+    offline: permissions.includes('animal.read'),
   }
   const links = Object.entries(dataRoutes).filter(([, item]) => item.view === view || visible[item.view])
   if (links.length < 2) return null

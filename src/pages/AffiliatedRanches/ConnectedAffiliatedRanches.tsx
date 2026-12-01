@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useResource } from '../../api/useResource'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
+import type { DemoAnimal, DemoRanchRecord } from '../../demo/ranchData'
 import { requestHref } from '../../features/association/requests'
 import { Pager, ResourceState } from '../Connected/ResourceState'
-import { requestDate, requestKind, statuses } from '../Requests/affiliationRequests'
+import { ranchDate, requestDate, requestKind, statuses } from '../Requests/affiliationRequests'
 import type { AffiliationRequest } from '../Requests/affiliationRequests'
 import styles from './AffiliatedRanches.module.css'
 
@@ -150,6 +151,11 @@ function SharedRecord({ ranch, associationId, canReadArchive, canReadRequests, c
   ranch: SharedRanch; associationId: string; canReadArchive: boolean; canReadRequests: boolean; close: () => void
 }) {
   const [tab, setTab] = useState<(typeof recordTabs)[number]>('Resumen')
+  const [revision, setRevision] = useState(0)
+  const resource = useResource<DemoRanchRecord>(
+    `/associations/${encodeURIComponent(associationId)}/ranches/${encodeURIComponent(ranch.id)}/record/`, revision,
+  )
+  const record = resource.result?.data
   return <div className={`${ui.panel} ${styles.sharedRecord}`}>
     <h2>{ranch.nombre}</h2>
     <p>Consulta institucional de solo lectura.</p>
@@ -163,14 +169,46 @@ function SharedRecord({ ranch, associationId, canReadArchive, canReadRequests, c
       <div><dt>UPP</dt><dd>{ranch.upp || 'Sin UPP registrada'}</dd></div>
       <div><dt>Zona horaria</dt><dd>{ranch.timezone}</dd></div>
       <div><dt>Afiliación</dt><dd>{affiliationLabels[ranch.affiliation.status]}</dd></div>
+      {record && <div><dt>Fecha de afiliación</dt><dd>{ranchDate(record.affiliationDate)}</dd></div>}
     </dl>}
-    {tab === 'Inventario' && <p>El inventario, la ficha individual y la genealogía aún requieren una consulta limitada a la asociación activa.</p>}
-    {tab === 'Nacimientos' && <p>La API aún no ofrece la consulta de nacimientos confirmados para la asociación activa.</p>}
+    {tab !== 'Solicitudes' && <ResourceState {...resource} retry={() => setRevision((value) => value + 1)} />}
+    {tab === 'Inventario' && record && <RanchInventory animals={record.inventory} />}
+    {tab === 'Nacimientos' && record && <RanchTable label="Nacimientos registrados"
+      columns={['Fecha', 'Madre', 'Crías', 'Estado']}
+      rows={record.births.map((birth) => ({ id: birth.mother + birth.date, cells: [
+        ranchDate(birth.date), birth.mother, birth.offspring.join(', '), birth.state,
+      ] }))} />}
     {tab === 'Solicitudes' && canReadRequests && <RanchRequests associationId={associationId} ranchId={ranch.id} />}
-    {tab === 'Historial de afiliación' && <p>La API aún no ofrece el historial de afiliación por rancho para la asociación activa.
-      {canReadArchive && <> <a href="#ranchos-afiliados/archivo">Consultar el archivo institucional</a>.</>}</p>}
+    {tab === 'Historial de afiliación' && record && <>
+      <RanchTable label="Historial de afiliación" columns={['Fecha', 'Movimiento']}
+        rows={record.history.map((event) => ({ id: event.title + event.date, cells: [ranchDate(event.date), event.title] }))} />
+      {canReadArchive && <p><a href="#ranchos-afiliados/archivo">Consultar el archivo institucional</a></p>}
+    </>}
     <button type="button" className={ui.textAction} onClick={close}>Cerrar expediente</button>
   </div>
+}
+
+export function RanchInventory({ animals }: { animals: DemoAnimal[] }) {
+  const [folio, setFolio] = useState('')
+  const selected = animals.find((animal) => animal.folio === folio)
+  return <>
+    <RanchTable label="Inventario compartido" columns={['Folio', 'Sexo', 'Raza', 'Etapa', 'Estado', 'Acción']}
+      rows={animals.map((animal) => ({ id: animal.folio, cells: [
+        animal.folio, animal.sexo, animal.raza, animal.etapa, animal.estado,
+        <button key="ficha" type="button" className={ui.textAction} aria-expanded={animal.folio === folio}
+          onClick={() => setFolio(animal.folio)}>Ver ficha</button>,
+      ] }))} />
+    {selected && <section aria-label={`Ficha de ${selected.folio}`}>
+      <h3>Ficha individual · {selected.folio}</h3>
+      <dl>
+        <div><dt>Nacimiento</dt><dd>{ranchDate(selected.nacimiento)}</dd></div>
+        <div><dt>Peso al nacer</dt><dd>{selected.pesoAlNacer == null ? 'Sin registro' : selected.pesoAlNacer.toLocaleString('es-MX') + ' kg'}</dd></div>
+        <div><dt>Madre</dt><dd>{selected.madre ?? 'Sin registro'}</dd></div>
+        <div><dt>Padre</dt><dd>{selected.padre ?? 'Sin registro'}</dd></div>
+      </dl>
+      <button type="button" className={ui.textAction} onClick={() => setFolio('')}>Cerrar ficha</button>
+    </section>}
+  </>
 }
 
 function RanchRequests({ associationId, ranchId }: { associationId: string; ranchId: string }) {

@@ -59,12 +59,13 @@ function ProtectedPortal({ hash: locationHash, memberships, summaryByPeriod }: {
   const teamInvitationsOpen = hash === '#equipo/invitaciones'
   const teamOpen = teamInvitationsOpen || hash === '#equipo'
   const historyOpen = hash === '#historial'
+  const helpOpen = hash === '#ayuda'
   const accountRoute = accountRoutes[hash as keyof typeof accountRoutes]
   const dataRoute = dataRoutes[hash as keyof typeof dataRoutes]
   const associationMembership = memberships.find((item) => item.scope_type === 'ASSOCIATION' && item.scope_id === association?.id)
-  const needsMembership = associations.length === 0 && !accountRoute
+  const needsMembership = associations.length === 0 && !accountRoute && !helpOpen
   const summaryOpen = !hash || hash === '#resumen' || hash === '#actividad'
-  const contentId = needsMembership ? 'resumen' : accountRoute ? 'cuenta' : dataRoute ? 'datos' : detailOpen ? 'solicitud-detalle' :
+  const contentId = needsMembership ? 'resumen' : helpOpen ? 'ayuda' : accountRoute ? 'cuenta' : dataRoute ? 'datos' : detailOpen ? 'solicitud-detalle' :
     listOpen ? 'solicitudes-lista' : correctionsOpen ? 'solicitudes-correcciones' : birthsOpen ? 'solicitudes-partos' :
       duplicatesOpen ? 'posibles-duplicados' :
       archiveOpen ? 'archivo-institucional' : ranchesOpen ? 'ranchos-afiliados' :
@@ -146,6 +147,14 @@ function ProtectedPortal({ hash: locationHash, memberships, summaryByPeriod }: {
       </main>}
       </>}
       {accountRoute && <Account view={accountRoute.view} />}
+      {helpOpen && <main className={ui.page} id="ayuda" tabIndex={-1}>
+        <header className={ui.pageHeader}><div><h1>Ayuda</h1><p>Encuentra un trámite o revisa el acceso a tu cuenta.</p></div></header>
+        <ul>
+          {association && <li><a href="#resumen">Ver los trámites pendientes en Resumen</a></li>}
+          <li><a href="#cuenta/invitaciones">Consultar invitaciones de asociaciones</a></li>
+          <li><a href="#cuenta/seguridad">Actualizar la seguridad de mi cuenta</a></li>
+        </ul>
+      </main>}
       </div>
     </div>
   )
@@ -167,7 +176,7 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
   if (session.phase === 'unverified') return <Access view="verify" />
   const blocked = session.phase === 'locked'
   return <>
-    {(blocked || accessView) && <Access key={blocked && accessView !== 'login' ? 'locked' : accessView} view={blocked ? accessView === 'login' ? 'login' : 'reauth' : accessView || 'login'} />}
+    {(blocked || accessView) && <Access view={blocked && accessView !== 'login' && accessView !== 'mfa' ? 'reauth' : accessView || 'login'} />}
     <div className={styles.protected} hidden={blocked || Boolean(accessView)} inert={blocked || Boolean(accessView)} key={session.user?.id}>
       <ProtectedPortal hash={blocked || accessView ? protectedHash : hash} memberships={session.user?.memberships ?? []}
         summaryByPeriod={summaryByPeriod} />
