@@ -4,7 +4,7 @@ Portal de asociación de OviApp. Base inicial con **React 19, TypeScript 7 y Vit
 
 ## Qué incluye
 
-- Portal en español, adaptable a móvil y escritorio, con estados vacíos para las pantallas de la asociación.
+- Portal en español, adaptable a móvil y escritorio, con consultas institucionales acotadas a la asociación activa.
 - TypeScript estricto y revisión estática con Oxlint, incluidos por la plantilla.
 - Configuración pública de API y proxy de desarrollo hacia OviAPI.
 - Dependencias fijadas en package-lock.json para instalación reproducible.
@@ -20,7 +20,17 @@ permisos siguen definidos por las membresías reales; una cuenta nueva no obtien
 automáticamente. No requiere variables Vite nuevas. Desplegar ambos proyectos antes de
 activar el modo; una API anterior sin ese campo conserva el flujo estricto en la web.
 
-Resumen institucional, solicitudes, afiliaciones, equipo de asociación, historial, indicadores, exportaciones y consulta offline mantienen sus pantallas sin operaciones remotas: sus contratos institucionales aún no están disponibles. La lista de ranchos refleja autorizaciones de la API; no supone que todos estén afiliados. La recuperación, cambio de contraseña/contactos y MFA tampoco se habilitan sin su contrato. La entrega de códigos de verificación requiere un proveedor configurado en OviAPI.
+Ranchos afiliados y Solicitudes usan la asociación activa seleccionada entre las membresías de `/auth/me/`. La primera pantalla consulta los ranchos compartidos por esa asociación. En Solicitudes se pueden consultar las altas y bajas de afiliación y, con los permisos correspondientes, aprobar o rechazar altas y confirmar bajas. Puedes cambiar de asociación cuando tienes más de una membresía institucional. Inventario conserva la consulta de los ranchos autorizados para la cuenta.
+
+Las pestañas Correcciones y Posibles duplicados usan la misma asociación activa. Los revisores autorizados pueden resolver correcciones de parto y consolidaciones de animales o comparar dos capturas de parto y resolver si corresponden al mismo registro. Las resoluciones requieren un motivo y se validan con la versión revisada y la afiliación vigente en OviAPI.
+
+El resumen, las bandejas de afiliación y capturas de parto, el Archivo institucional, el Equipo y el Historial usan datos de la asociación activa. El archivo se abre desde una baja aprobada o por folio de afiliación. OviAPI comprueba asignaciones, permisos y condiciones de cada operación. Reportes y datos incluye indicadores, inventario y expedientes de animales, consultas financieras, exportación por partes y simulación de importaciones XLSX.
+
+El portal distingue las consultas institucionales de los flujos que requieren un vínculo directo con el rancho. Ese vínculo permite, según sus concesiones, gestionar ranchos propios, tramitar afiliaciones, resolver capturas sincronizadas, gestionar finanzas o trabajar con fórmulas, ingredientes y perfiles nutricionales. La importación XLSX solo se ofrece en ranchos con `data.import`. Mi cuenta incluye solicitudes personales de privacidad e invitaciones recibidas de rancho o asociación.
+
+Para solicitar una afiliación, configura `VITE_AFFILIATION_TERMS_VERSION` con el valor vigente de `AFFILIATION_TERMS_VERSION` en OviAPI y `VITE_AFFILIATION_TERMS_URL` con la URL HTTPS del documento publicado. La entrega de códigos de verificación requiere un proveedor configurado en OviAPI.
+
+La consulta offline, recuperación de cuenta, cambio de contraseña/contactos y MFA aún requieren contratos de API. Los roles y las asignaciones de cada cuenta determinan qué consultas y acciones se ofrecen.
 
 ## Instalar y ejecutar
 
