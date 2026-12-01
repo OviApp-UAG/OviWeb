@@ -52,22 +52,25 @@ export class SessionClient {
     this.state = { ...next, generation: this.epoch }
     this.listeners.forEach((listener) => listener())
   }
-  private async send<T>(path: string, options: RequestOptions = {}, token?: string): Promise<ApiResult<T>> {
+  private async sendResponse(path: string, options: RequestOptions = {}, token?: string, accept = 'application/json') {
     const method = options.method || 'GET'
-    const headers = new Headers({ Accept: 'application/json' })
+    const headers = new Headers({ Accept: accept })
     if (token) headers.set('Authorization', `Bearer ${token}`)
     if (method !== 'GET') headers.set('X-CSRFToken', await this.runtime.csrf())
-    if (options.body !== undefined) headers.set('Content-Type', 'application/json')
-    let response: Response
+    const multipart = options.body instanceof FormData
+    if (options.body !== undefined && !multipart) headers.set('Content-Type', 'application/json')
     try {
-      response = await this.runtime.fetcher(`${this.base}${path}`, {
+      return await this.runtime.fetcher(`${this.base}${path}`, {
         method, headers, credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: options.signal,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body: multipart ? options.body as FormData : JSON.stringify(options.body),
       })
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') throw error
       throw new ApiError(0, 'No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.')
     }
+  }
+  private async send<T>(path: string, options: RequestOptions = {}, token?: string): Promise<ApiResult<T>> {
+    const response = await this.sendResponse(path, options, token)
     if (response.status === 204 && response.ok) return { data: undefined as T, meta: {} }
     const result = await response.json().catch(() => null)
     if (!response.ok || result?.success !== true || !Object.hasOwn(result, 'data')) {
@@ -169,7 +172,7 @@ export class SessionClient {
       throw error
     }
   }
-  async request<T>(path: string, options: RequestOptions = {}): Promise<ApiResult<T>> {
+  private async authenticated<T>(send: (token: string | undefined) => Promise<T>): Promise<T> {
     this.tick()
     if (this.state.phase !== 'authenticated' && this.state.phase !== 'unverified') throw new ApiError(401, 'Confirma tu sesión para continuar.')
     const epoch = this.epoch
@@ -177,13 +180,29 @@ export class SessionClient {
       await this.refresh()
       if (epoch !== this.epoch) throw new ApiError(401, 'La sesión cambió.')
       if (this.getSnapshot().phase === 'locked') throw new ApiError(401, 'Confirma tu sesión para continuar.')
-      const result = await this.send<T>(path, options, this.accessToken)
+      const result = await send(this.accessToken)
       if (epoch !== this.epoch) throw new ApiError(401, 'La sesión cambió.')
       return result
     } catch (error) {
       if (epoch === this.epoch && error instanceof ApiError && error.status === 401) this.lockSession()
       throw error
     }
+  }
+  request<T>(path: string, options: RequestOptions = {}): Promise<ApiResult<T>> {
+    return this.authenticated((token) => this.send<T>(path, options, token))
+  }
+  requestBlob(path: string, options: Omit<RequestOptions, 'method'> & { method?: 'GET' | 'POST' } = {}): Promise<Blob> {
+    if (!/^\/(?:[\w.:-]+\/)+$/.test(path) || path.split('/').some((segment) => segment === '.' || segment === '..')) {
+      return Promise.reject(new ApiError(400, 'La ruta de descarga no es válida.'))
+    }
+    return this.authenticated(async (token) => {
+      const response = await this.sendResponse(path, options, token, 'application/octet-stream,application/json;q=0.9')
+      if (!response.ok) {
+        const result = await response.json().catch(() => null)
+        throw new ApiError(response.status, result?.error?.message || 'No se pudo descargar el archivo.', result?.error?.code)
+      }
+      return response.blob()
+    })
   }
   async reloadUser() {
     const result = await this.request<OwnUser>('/auth/me/')

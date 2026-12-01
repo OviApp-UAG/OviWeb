@@ -42,6 +42,35 @@ test('WEB login sends CSRF, canonical device and same-origin cookie policy; fetc
   assert.equal(new Headers(calls[1].init?.headers).get('Authorization'), 'Bearer memory-token')
   assert.deepEqual([...saved.keys()], ['session-a'])
 })
+test('binary downloads use the authenticated API, reject foreign paths and add CSRF for POST', async () => {
+  const { client, calls, intercept } = setup()
+  await client.login('qa', 'password')
+  intercept(async () => new Response('binary', { headers: { 'Content-Type': 'application/octet-stream' } }))
+  const blob = await client.requestBlob('/ranches/example/exports/result/download/part:token/')
+  assert.equal(await blob.text(), 'binary')
+  await client.requestBlob('/ranches/example/imports/template/', { method: 'POST', body: {} })
+  const [download, template] = calls.slice(-2)
+  assert.equal(new Headers(download.init?.headers).get('Authorization'), 'Bearer memory-token')
+  assert.equal(download.init?.redirect, 'error')
+  assert.equal(new Headers(template.init?.headers).get('X-CSRFToken'), 'csrf-cookie')
+  assert.equal(template.init?.body, '{}')
+  const length = calls.length
+  for (const path of ['//example.invalid/payload/', 'https://example.invalid/payload/', '/../outside/', '/%2e%2e/outside/']) {
+    await assert.rejects(client.requestBlob(path), ApiError)
+  }
+  assert.equal(calls.length, length)
+})
+test('multipart uploads preserve the form and let fetch set the boundary', async () => {
+  const { client, calls } = setup()
+  await client.login('qa', 'password')
+  const form = new FormData()
+  form.append('file', new Blob(['contents']), 'template.xlsx')
+  await client.request('/ranches/example/imports/', { method: 'POST', body: form })
+  const init = calls.at(-1)?.init
+  assert.equal(init?.body, form)
+  assert.equal(new Headers(init?.headers).get('Content-Type'), null)
+  assert.equal(new Headers(init?.headers).get('X-CSRFToken'), 'csrf-cookie')
+})
 test('StrictMode startup coalesces refresh and does not extend user activity', async () => {
   const { client, calls, saved } = setup()
   saved.set('session-a', 10_000_000)
