@@ -4,37 +4,50 @@ import { useSession } from '../../api/useSession'
 import type { RanchData } from '../../api/types'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
+import { dateLabel } from '../Connected/animalLabels'
 import { Pager, ResourceState } from '../Connected/ResourceState'
 import styles from '../Connected/Connected.module.css'
 
 export type AuditEvent = {
-  id: string; action: string; resource_type: string; resource_id: string; actor_id: string | null; actor_type: string;
+  id: string; action: string; resource_type: string; actor_name?: string; actor_type: string;
   fecha_registro: string; fecha_efectiva: string | null; motivo: string; before_version: number | null; after_version: number | null;
   changes: { field: string; before?: unknown; after?: unknown }[]
 }
 
-const dateFormat = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
-const actions: Record<string, string> = { CREATE: 'Creación', UPDATE: 'Actualización', CORRECT: 'Corrección', RESOLVE: 'Resolución', CANCEL: 'Cancelación' }
+const actions: Record<string, string> = { CREATE: 'Alta', UPDATE: 'Actualización', CORRECT: 'Corrección', RESOLVE: 'Resolución', CANCEL: 'Cancelación', ANNUL: 'Anulación' }
+const resources: Record<string, string> = { ANIMAL: 'Animal', ANIMALFACT: 'Movimientos del animal', FOLIOESTANCIA: 'Folio',
+  MEDICION: 'Medición', PARTO: 'Parto', CRIAPARTO: 'Cría', GESTACION: 'Gestación', REPRODUCTIVEASSESSMENT: 'Evaluación reproductiva',
+  ESTANCIAANIMAL: 'Estancia', EVENTOREPRODUCTIVO: 'Evento reproductivo', PARENTAGE: 'Parentesco', HEALTHAPPLICATION: 'Tratamiento',
+  WITHDRAWALALERT: 'Alerta de retiro', FINANCIALPERIOD: 'Periodo financiero', FINANCIALENTRY: 'Ingreso o gasto', FINANCIALPAYMENT: 'Pago',
+  INGREDIENTVERSION: 'Ingrediente', NUTRITIONPROFILEVERSION: 'Perfil nutricional', FORMULAEVALUATION: 'Evaluación de fórmula', FORMULAVERSION: 'Fórmula' }
+const fieldNames: Record<string, string> = { fecha_efectiva: 'Fecha efectiva', estado_registro: 'Estado del registro',
+  raza_codigo: 'Raza', color_codigo: 'Color', fecha_nacimiento: 'Nacimiento', fraccion: 'Fracción', via: 'Vía' }
+const internalField = /(?:^id$|_ids?$|UUID)/i
+const idPattern = /\b[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\b/gi
+const fieldLabel = (field: string) => fieldNames[field] ?? field.replace(/_/g, ' ').toLocaleLowerCase('es-MX')
 
-function display(value: unknown) {
+function display(value: unknown): string {
   if (value == null) return '—'
-  return typeof value === 'object' ? JSON.stringify(value) : String(value)
+  if (typeof value === 'boolean') return value ? 'Sí' : 'No'
+  if (Array.isArray(value)) return value.map(display).join(', ') || '—'
+  if (typeof value === 'object') return Object.entries(value).filter(([key]) => !internalField.test(key))
+    .map(([key, item]) => `${fieldLabel(key)} (${display(item)})`).join(', ') || '—'
+  return String(value).replace(idPattern, 'referencia interna')
 }
 
 export function AuditTable({ events }: { events: AuditEvent[] }) {
   return <RanchTable label="Movimientos registrados" columns={['Acción', 'Registro', 'Responsable', 'Cambios']}
     rows={events.map((event) => ({ id: event.id, cells: [
-      <span key="action">{actions[event.action] ?? event.action} · {event.resource_type}</span>,
-      <time key="recorded" dateTime={event.fecha_registro}>{dateFormat.format(new Date(event.fecha_registro))}</time>,
-      event.actor_id ?? event.actor_type,
+      <span key="action">{actions[event.action] ?? 'Movimiento'} · {resources[event.resource_type.toUpperCase()] ?? 'Registro'}</span>,
+      <time key="recorded" dateTime={event.fecha_registro}>{dateLabel(event.fecha_registro)}</time>,
+      event.actor_name || (event.actor_type === 'SYSTEM' ? 'Automático' : 'Nombre no disponible'),
       <details key="change"><summary>Ver detalle</summary>
-        <p>Referencia {event.resource_id}</p>
-        {event.fecha_efectiva && <p>Fecha efectiva {event.fecha_efectiva}</p>}
-        {event.motivo && <p>{event.motivo}</p>}
+        {event.fecha_efectiva && <p>Fecha efectiva {dateLabel(event.fecha_efectiva)}</p>}
+        {event.motivo && <p>{display(event.motivo)}</p>}
         {(event.before_version !== null || event.after_version !== null) &&
           <p>Versión {event.before_version ?? '—'} → {event.after_version ?? '—'}</p>}
-        <ul>{event.changes.map(({ field, before, after }, index) =>
-          <li key={`${field}:${index}`}>{field} · {display(before)} → {display(after)}</li>)}</ul>
+        {event.changes.some(({ field }) => !internalField.test(field)) ? <ul>{event.changes.filter(({ field }) => !internalField.test(field)).map(({ field, before, after }, index) =>
+          <li key={`${field}:${index}`}>{fieldLabel(field)} · {display(before)} → {display(after)}</li>)}</ul> : <p>Sin cambios de ficha para mostrar.</p>}
       </details>,
     ] }))} />
 }

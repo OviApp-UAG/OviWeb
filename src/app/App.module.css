@@ -1,37 +1,55 @@
 .portal {
   display: grid;
-  grid-template-columns: clamp(11.25rem, 17vw, 14.25rem) minmax(0, 1fr);
+  grid-template-columns: 15rem minmax(0, 1fr);
   min-height: 100svh;
 }
 .protected[hidden] { display: none; }
 .content { min-width: 0; }
-.availability { margin: 1rem 2rem 0; color: var(--muted); }
 .loading { padding: 2rem; }
-.associationContext { padding: 1rem clamp(1rem, 4vw, 2rem) 0; }
-.associationContext p { margin: 0; }
-.associationContext strong { margin-inline-start: .5rem; }
-.associationContext label { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.associationContext select { min-width: 0; max-width: 100%; }
-
-.portalView:not([hidden]) {
-  display: contents;
+.workspaceBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1.5rem;
+  padding: .75rem var(--page-gutter);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }
-
+.workspaceName { padding: .5rem 0; font-weight: 700; color: var(--green); }
+.workspaceSwitch { display: flex; flex-wrap: wrap; gap: .25rem; }
+.workspaceSwitch a {
+  padding: .65rem .95rem;
+  border-radius: .55rem;
+  color: var(--muted);
+  font-size: .9rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.workspaceSwitch a:hover { background: var(--accent-soft); }
+.workspaceSwitch a[aria-current] { background: var(--accent-soft); color: var(--green); }
+.associationContext { max-width: 100%; font-size: .9rem; }
+.associationContext p { font-weight: 650; overflow-wrap: anywhere; }
+.associationContext label { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .65rem; color: var(--muted); }
+.associationContext select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: .45rem .8rem;
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+  background: var(--surface);
+  color: var(--text);
+}
 .skipLink {
   position: absolute;
-  z-index: 2;
+  z-index: 5;
   inset: 0 auto auto 1rem;
   padding: .65rem 1rem;
   transform: translateY(-150%);
   background: var(--surface);
 }
-
-.skipLink:focus {
-  transform: translateY(0);
-}
-
-@media (max-width: 46rem) {
-  .portal {
-    display: block;
-  }
+.skipLink:focus { transform: translateY(0); }
+@media (max-width: 52rem) {
+  .portal { display: block; }
 }

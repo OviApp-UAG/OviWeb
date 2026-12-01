@@ -2,8 +2,8 @@ import type { ApiResult } from '../../api/types.ts'
 import type { RequestStatus } from './affiliationRequests.ts'
 
 export const correctionKinds = {
-  BIRTH_CORRECTION: 'Corrección de nacimiento',
-  ANIMAL_CONSOLIDATION: 'Consolidación de identidad animal',
+  BIRTH_CORRECTION: 'Corrección de parto',
+  ANIMAL_CONSOLIDATION: 'Unificación de animales duplicados',
 } as const
 
 type CorrectionKind = keyof typeof correctionKinds
@@ -14,6 +14,7 @@ type CorrectionBase = {
   version: number
   created_at: string
   ranch_id: string
+  ranch_name?: string | null
   resource_id: string
   resource_version: number
   status: RequestStatus
@@ -25,6 +26,9 @@ type CorrectionBase = {
 export type CorrectionRequest = CorrectionBase & ({
   kind: 'BIRTH_CORRECTION'
   association_id: string
+  madre_folio?: string | null
+  birth_date?: string | null
+  child_folios?: Record<string, string>
   current_resource_version: number
   proposed_changes: { field: string; value: unknown }[]
   requested_by: Participant | null
@@ -39,6 +43,10 @@ export type CorrectionRequest = CorrectionBase & ({
 } | {
   kind: 'ANIMAL_CONSOLIDATION'
   requester_id: string | null
+  requested_by_name?: string | null
+  resolved_by_name?: string | null
+  canonical_folio?: string | null
+  duplicate_folio?: string | null
   proposed_changes: { canonical_animal_id: string; duplicate_animal_id: string; canonical_version: number; duplicate_version: number }
   resolution: { decision: RequestStatus; motivo: string; resolved_by: string | null; resolved_at: string } | null
 })

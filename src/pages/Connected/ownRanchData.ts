@@ -7,12 +7,12 @@ export type OwnRanch = RanchData & {
 
 export type RanchMember = {
   id: string; version: number; user_id: string; profile: string; status: string; permissions: string[];
-  valid_from: string; valid_until: string | null;
+  valid_from: string; valid_until: string | null; nombre?: string | null;
 }
 
 export type RanchInvitation = {
   id: string; version: number; ranch_id: string; profile: string; status: string; permissions: string[];
-  expires_at: string; telefono?: string;
+  expires_at: string; telefono?: string; phone_hint?: string;
 }
 
 export type RanchProfile = { code: string; version: string; permissions: string[]; requires_professional_accreditation: boolean }
@@ -23,19 +23,6 @@ export const invitePermissions = {
 } as const
 
 export type InviteProfile = keyof typeof invitePermissions
-
-const profileNames: Record<string, string> = {
-  OWNER: 'Dueño', WORKER: 'Trabajador', PRIVATE_VET: 'Veterinario privado', ASSOCIATION_VET: 'Veterinario de asociación',
-  PRIVATE_VETERINARIAN: 'Veterinario privado', ASSOCIATION_VETERINARIAN: 'Veterinario de asociación',
-}
-
-const statusNames: Record<string, string> = {
-  ACTIVE: 'Activo', REVOKED: 'Revocado', SUSPENDED: 'Suspendido',
-  PENDING: 'Pendiente', ACCEPTED: 'Aceptada', REJECTED: 'Rechazada', CANCELLED: 'Cancelada', EXPIRED: 'Caducada',
-}
-
-export const profileName = (profile: string) => profileNames[profile] ?? profile
-export const statusName = (status: string) => statusNames[status] ?? status
 
 export function ownerRanches(memberships: readonly Membership[]) {
   const owners = memberships.filter(({ scope_type, profile }) => scope_type === 'RANCH' && profile === 'OWNER')

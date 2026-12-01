@@ -17,7 +17,7 @@ const optionalSections = { HEALTH: 'Sanidad', FINANCE: 'Finanzas' } as const
 const allowedGrants = new Set(['ranch.read', 'affiliation.request', 'affiliation.request_withdrawal'])
 
 type DirectoryEntry = { id: string; nombre: string }
-type Affiliation = { id: string; ranch_id: string; association_id: string; version: number; status: keyof typeof statusNames;
+type Affiliation = { id: string; ranch_id: string; association_id: string; association_name?: string; version: number; status: keyof typeof statusNames;
   requested_at: string; withdrawal_due_at: string | null; ended_at: string | null; shared_sections: string[] }
 
 function publishedTerms() {
@@ -32,23 +32,20 @@ function publishedTerms() {
 
 export function OwnAffiliations() {
   const { phase, user, generation } = useSession()
-  const [ranchId, setRanchId] = useState('')
+  const [ranchId, setRanchId] = useState<string>()
   if (phase !== 'authenticated') return null
   const ranches = user?.memberships.filter((item) => item.profile === 'OWNER' && item.scope_type === 'RANCH' &&
     Array.isArray(item.permissions) && item.permissions.some((grant) => allowedGrants.has(grant))) ?? []
-  const ranch = ranches.find(({ scope_id }) => scope_id === ranchId)
+  const selected = ranchId ?? ranches.find((item) => item.principal)?.scope_id ?? ranches[0]?.scope_id
+  const ranch = ranches.find(({ scope_id }) => scope_id === selected)
   return <main id="afiliaciones-propias" className={ui.page} tabIndex={-1}>
     <header className={ui.pageHeader}><div><h1>Afiliaciones de mis ranchos</h1><p>Consulta el historial y tramita afiliaciones como propietario.</p></div></header>
-    <nav className={ui.sectionNav} aria-label="Afiliaciones">
-      <a href="#afiliaciones">Incorporaciones</a><a href="#afiliaciones/bajas">Bajas</a>
-      <a href="#afiliaciones/propias" aria-current="page">Mis ranchos</a>
-    </nav>
     {ranches.length ? <div className={styles.fields}><label>Rancho
-      <select value={ranch ? ranchId : ''} onChange={(event) => setRanchId(event.target.value)}>
+      <select value={ranch?.scope_id ?? ''} onChange={(event) => setRanchId(event.target.value)}>
         <option value="">Selecciona un rancho</option>
         {ranches.map((item) => <option key={item.id} value={item.scope_id}>{item.scope_name}</option>)}
       </select></label></div> : <p>Tu cuenta no tiene un vínculo directo de propietario para consultar o tramitar afiliaciones.</p>}
-    {ranch && <RanchAffiliations key={`${user?.id}:${generation}:${ranchId}`} ranch={ranch}
+    {ranch && <RanchAffiliations key={`${user?.id}:${generation}:${ranch.scope_id}`} ranch={ranch}
       names={new Map(user?.memberships.filter((item) => item.scope_type === 'ASSOCIATION').map((item) => [item.scope_id, item.scope_name]))} />}
   </main>
 }
@@ -76,7 +73,7 @@ function RanchAffiliations({ ranch, names }: { ranch: Membership; names: Map<str
         rows={rows.map((row) => {
           const endDate = row.ended_at ?? row.withdrawal_due_at
           const optional = Object.entries(optionalSections).filter(([code]) => row.shared_sections.includes(code)).map(([, label]) => label)
-          return { id: row.id, cells: [names.get(row.association_id) ?? row.association_id,
+          return { id: row.id, cells: [row.association_name || names.get(row.association_id) || 'Asociación sin nombre disponible',
             statusNames[row.status] ?? row.status, requestDate(row.requested_at), optional.join(', ') || 'Ninguna',
             endDate ? `${row.ended_at ? '' : 'Prevista · '}${requestDate(endDate)}` : '—',
             row.status === 'ACTIVE' && ranch.permissions.includes('affiliation.request_withdrawal') ?
@@ -110,7 +107,7 @@ function RequestAffiliation({ path, ranchId, onSaved }: { path: string; ranchId:
       association_id: selected.id, shared_sections: sections, terms_version: terms.version, terms_accepted: true,
     }, (result) => {
       if (!result?.id || result.ranch_id !== ranchId || result.association_id !== selected.id) throw new ApiError(502, 'No se pudo comprobar el acuse de la solicitud.')
-      setSelected(undefined); setAccepted(false); onSaved(`Solicitud de afiliación recibida. Folio ${result.id}.`)
+      setSelected(undefined); setAccepted(false); onSaved('La asociación recibió tu solicitud. Puedes ver su estado en el historial.')
     })
   }
 
@@ -156,7 +153,7 @@ function WithdrawAffiliation({ item, path, onSaved, close, refresh }: { item: Af
       if (!result?.withdrawal_request_id || result.resource?.id !== item.id || result.resource.ranch_id !== item.ranch_id) {
         throw new ApiError(502, 'No se pudo comprobar el acuse de la solicitud de baja.')
       }
-      onSaved(`Solicitud de baja recibida. Folio ${result.withdrawal_request_id}.`)
+      onSaved('La asociación recibió tu solicitud de baja. Puedes ver su estado en el historial.')
     })
   }}>
     <label>Motivo de la baja<textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={3}

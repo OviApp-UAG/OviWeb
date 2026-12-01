@@ -24,7 +24,7 @@ export function ConnectedRequests({ associationId, requestId }: { associationId?
     return (
       <main className={ui.page} id={requestId ? 'solicitud-detalle' : 'solicitudes-lista'} tabIndex={-1}>
         <header className={ui.pageHeader}><h1>Solicitudes</h1></header>
-        {!requestId && <ReviewNavigation current="affiliations" />}
+        {!requestId && <ReviewNavigation current="affiliations" associationId={associationId} />}
         <p>{association ? 'Tu perfil no tiene permiso para consultar las solicitudes de esta asociación.' : requestId ?
           'La solicitud no está disponible para tus asociaciones.' : 'Selecciona una asociación para consultar sus solicitudes de alta y baja.'}</p>
         {requestId && <a href="#solicitudes">Volver a Solicitudes</a>}
@@ -62,11 +62,11 @@ function RequestInbox({ associationId, ranchName, query, setQuery }: {
     id: request.id,
     cells: [
       <a key="title" href={requestHref(request.id, associationId)}>{requestKind(request.kind)}</a>,
-      ranchName(request.ranch_id) ?? 'Nombre no disponible',
+      request.ranch_name || ranchName(request.ranch_id) || 'Nombre no disponible',
       <time key="time" dateTime={request.requested_at}>{requestDate(request.requested_at)}</time>,
       request.requested_by?.nombre || '—',
       statuses.find((item) => item.value === request.status)?.singular ?? '—',
-      <a key="detail" href={requestHref(request.id, associationId)} aria-label={`Ver ${requestKind(request.kind)} de ${ranchName(request.ranch_id) ?? 'rancho sin nombre disponible'}`}>Ver detalle</a>,
+      <a key="detail" href={requestHref(request.id, associationId)} aria-label={`Ver ${requestKind(request.kind)} de ${request.ranch_name || ranchName(request.ranch_id) || 'rancho sin nombre disponible'}`}>Ver detalle</a>,
     ],
   }))
   return (
@@ -74,7 +74,7 @@ function RequestInbox({ associationId, ranchName, query, setQuery }: {
       <header className={ui.pageHeader}>
         <div><h1>Solicitudes</h1><p>Altas y bajas de afiliación de la asociación activa.</p></div>
       </header>
-      <ReviewNavigation current="affiliations" />
+      <ReviewNavigation current="affiliations" associationId={associationId} />
       <div className={`${ui.tabs} ${styles.statusFilters}`} role="group" aria-label="Estado del trámite">
         {statuses.map(({ value, label }) => (
           <button key={value} type="button" aria-pressed={value === status}

@@ -10,9 +10,12 @@ import { Pager, ResourceState } from '../Connected/ResourceState'
 import styles from './Account.module.css'
 
 const requestsPath = '/privacy-requests/'
+const noticeVersion = import.meta.env.VITE_PRIVACY_NOTICE_VERSION?.trim()
+const noticeUrl = import.meta.env.VITE_PRIVACY_NOTICE_URL?.trim()
+const publishedNotice = noticeVersion && !noticeVersion.toLowerCase().startsWith('dev-') && noticeUrl && /^https:\/\/[^\s/]+/i.test(noticeUrl)
 const requestTypes = {
-  ACCESS: 'Acceso', RECTIFICATION: 'Rectificación', CANCELLATION: 'Cancelación',
-  OPPOSITION: 'Oposición', DISSOCIATION: 'Disociación',
+  ACCESS: 'Consultar mis datos', RECTIFICATION: 'Corregir mis datos', CANCELLATION: 'Solicitar la cancelación de mis datos',
+  OPPOSITION: 'Oponerme al uso de mis datos', DISSOCIATION: 'Separar mis datos de mi identidad',
 } as const
 const decisionLabels = { APPROVED: 'Aprobada', PARTIALLY_APPROVED: 'Aprobada parcialmente', REJECTED: 'Rechazada' } as const
 const treatmentLabels = {
@@ -20,7 +23,7 @@ const treatmentLabels = {
   BLOCK_ACCOUNT: 'Bloqueo de la cuenta', DISSOCIATE_ACCOUNT: 'Disociación',
 } as const
 const fieldLabels: Record<string, string> = { nombre: 'Nombre', phone: 'Teléfono', email: 'Correo electrónico', credentials: 'Credenciales' }
-const accountStatusLabels: Record<string, string> = { ACTIVE: 'Activa', SUSPENDED: 'Suspendida', CLOSED: 'Cerrada' }
+const accountStatusLabels: Record<string, string> = { ACTIVE: 'Activa', SUSPENDED: 'Suspendida', CLOSED: 'Cerrada', BLOCKED: 'Bloqueada', DISSOCIATED: 'Disociada' }
 const formatter = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 
 type RequestType = keyof typeof requestTypes
@@ -38,7 +41,7 @@ type PrivacyRequest = {
   resolution_data: {
     treatment?: keyof typeof treatmentLabels
     fields?: string[]
-    account?: { id: string; status?: string; nombre?: string; phone?: string | null; email?: string | null; phone_verified?: boolean; email_verified?: boolean }
+    account?: { status?: string; nombre?: string; phone?: string | null; email?: string | null; phone_verified?: boolean; email_verified?: boolean }
   }
 }
 
@@ -57,30 +60,32 @@ function PersonalPrivacy() {
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<string>()
   const [revision, setRevision] = useState(0)
-  const [receipt, setReceipt] = useState<string>()
+  const [received, setReceived] = useState(false)
   const list = useResource<PrivacyRequest[]>(`${requestsPath}?scope=own&page=${page}&page_size=25`, revision)
 
   return <div className={styles.grid}>
-    <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="notice-title">
-      <h2 id="notice-title">Aviso de privacidad</h2>
-      <p>El aviso completo y los datos de contacto del responsable están pendientes de publicación.</p>
-    </section>
     <PrivacyRequestForm onCreated={(row) => {
-      setReceipt(row.folio)
+      setReceived(true)
       setPage(1)
       setSelected(row.id)
       setRevision((value) => value + 1)
     }} />
+    <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="notice-title">
+      <h2 id="notice-title">Aviso de privacidad</h2>
+      {publishedNotice
+        ? <p><a href={noticeUrl}>Consultar el aviso de privacidad</a></p>
+        : <p>El aviso completo y el contacto del responsable están pendientes de publicación.</p>}
+    </section>
     <section className={styles.wide} aria-labelledby="privacy-history-title">
       <h2 id="privacy-history-title">Seguimiento de solicitudes</h2>
-      {receipt && <p role="status">Solicitud recibida. Folio {receipt}.</p>}
+      {received && <p role="status">Tu solicitud se recibió. Puedes consultar su folio en el detalle.</p>}
       <ResourceState {...list} retry={() => setRevision((value) => value + 1)} />
       {list.result && <>
-        <RanchTable label="Seguimiento de solicitudes de privacidad" columns={['Folio', 'Tipo de solicitud', 'Fecha', 'Estado']} rows={list.result.data.map((row) => ({ id: row.id, cells: [
-          <button key="folio" id={`privacy-request-${row.id}`} type="button" className={ui.textAction} aria-expanded={selected === row.id}
-            onClick={() => setSelected((current) => current === row.id ? undefined : row.id)}>{row.folio}</button>,
+        <RanchTable label="Seguimiento de solicitudes de privacidad" columns={['Tipo de solicitud', 'Enviada', 'Estado', 'Acción']} rows={list.result.data.map((row) => ({ id: row.id, cells: [
           requestTypes[row.request_type], <DateTime key="date" value={row.created_at} />,
-          row.status === 'RESOLVED' ? 'Resuelta' : 'En revisión',
+          row.status === 'RESOLVED' ? (row.decision ? decisionLabels[row.decision] : 'Resuelta') : 'En revisión',
+          <button key="detail" id={`privacy-request-${row.id}`} type="button" className={ui.textAction} aria-expanded={selected === row.id}
+            onClick={() => setSelected((current) => current === row.id ? undefined : row.id)}>{selected === row.id ? 'Ocultar detalle' : 'Ver detalle'}</button>,
         ] }))} />
         <Pager pagination={list.result.meta.pagination} onPage={(next) => { setSelected(undefined); setPage(next) }} />
       </>}
@@ -132,7 +137,7 @@ function PrivacyRequestForm({ onCreated }: { onCreated: (row: PrivacyRequest) =>
   }
 
   return <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="privacy-request-title">
-    <h2 id="privacy-request-title">Solicitud sobre datos personales</h2>
+    <h2 id="privacy-request-title">Nueva solicitud de privacidad</h2>
     <PortalForm action={retry ? 'Reintentar el mismo envío' : 'Enviar solicitud'} submitting={busy} onSubmit={() => void submit()}>
       <label>Tipo de solicitud
         <select value={requestType} required disabled={retry} onChange={(event) => setRequestType(event.target.value as RequestType | '')}>
@@ -158,7 +163,7 @@ function PrivacyRequestDetail({ id, close }: { id: string; close: () => void }) 
 
   return <section className={`${ui.panel} ${styles.panel} ${styles.wide}`} aria-labelledby="privacy-detail-title">
     <div className={styles.detailBar}>
-      <h2 id="privacy-detail-title" ref={heading} tabIndex={-1}>Detalle de la solicitud {row?.folio}</h2>
+      <h2 id="privacy-detail-title" ref={heading} tabIndex={-1}>Detalle de la solicitud</h2>
       <button type="button" className={ui.textAction} onClick={close}>Cerrar detalle</button>
     </div>
     <ResourceState {...resource} retry={() => setRevision((value) => value + 1)} />
@@ -167,6 +172,7 @@ function PrivacyRequestDetail({ id, close }: { id: string; close: () => void }) 
         <div><dt>Tipo de solicitud</dt><dd>{requestTypes[row.request_type]}</dd></div>
         <div><dt>Recibida</dt><dd><DateTime value={row.created_at} /></dd></div>
         <div><dt>Estado</dt><dd>{row.status === 'RESOLVED' ? 'Resuelta' : 'En revisión'}</dd></div>
+        <div><dt>Folio de atención</dt><dd>{row.folio}</dd></div>
       </dl>
       <div><h3>Motivo</h3><p className={styles.description}>{row.motivo}</p></div>
       {row.status === 'RESOLVED' && <div>
@@ -175,12 +181,11 @@ function PrivacyRequestDetail({ id, close }: { id: string; close: () => void }) 
           {row.decision && <div><dt>Decisión</dt><dd>{decisionLabels[row.decision]}</dd></div>}
           {row.resolved_at && <div><dt>Fecha</dt><dd><DateTime value={row.resolved_at} /></dd></div>}
           {row.resolution_data.treatment && <div><dt>Tratamiento</dt><dd>{treatmentLabels[row.resolution_data.treatment]}</dd></div>}
-          {Boolean(row.resolution_data.fields?.length) && <div><dt>Datos incluidos</dt><dd>{row.resolution_data.fields?.map((field) => fieldLabels[field] ?? field).join(', ')}</dd></div>}
+          {Boolean(row.resolution_data.fields?.length) && <div><dt>Datos incluidos</dt><dd>{[...new Set(row.resolution_data.fields?.map((field) => fieldLabels[field] ?? 'Otros datos de la cuenta'))].join(', ')}</dd></div>}
         </dl>
         {row.resolution_motivo && <p className={styles.description}>{row.resolution_motivo}</p>}
         {account && <dl className={styles.profile}>
-          <div><dt>Identificador de cuenta</dt><dd>{account.id}</dd></div>
-          {account.status && <div><dt>Estado de la cuenta</dt><dd>{accountStatusLabels[account.status] ?? account.status}</dd></div>}
+          {account.status && accountStatusLabels[account.status] && <div><dt>Estado de la cuenta</dt><dd>{accountStatusLabels[account.status]}</dd></div>}
           {account.nombre !== undefined && <div><dt>Nombre</dt><dd>{account.nombre || 'Sin registrar'}</dd></div>}
           {account.email !== undefined && <div><dt>Correo electrónico</dt><dd>{account.email || 'Sin registrar'}{account.email_verified ? ' · Verificado' : ''}</dd></div>}
           {account.phone !== undefined && <div><dt>Teléfono</dt><dd>{account.phone || 'Sin registrar'}{account.phone_verified ? ' · Verificado' : ''}</dd></div>}

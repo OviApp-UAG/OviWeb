@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { duplicateResolutionPath, duplicateReviewsPath } from '../src/pages/DuplicateReviews/duplicateData.ts'
+import { birthDifferences, duplicateResolutionPath, duplicateReviewsPath } from '../src/pages/DuplicateReviews/duplicateData.ts'
+import type { BirthSubmission } from '../src/pages/DuplicateReviews/duplicateData.ts'
 import { correctionResolution, reloadCorrection } from '../src/pages/Requests/correctionRequests.ts'
 import type { CorrectionRequest } from '../src/pages/Requests/correctionRequests.ts'
 
@@ -18,6 +19,24 @@ test('duplicate list and resolution use the active association in their paths', 
     '/associations/asociacion/duplicate-reviews/?page=2&page_size=25&status=LINKED_DUPLICATE')
   assert.equal(duplicateResolutionPath('asociacion', 'rancho', 'revision'),
     '/associations/asociacion/ranches/rancho/duplicate-reviews/revision/resolve/')
+})
+
+test('duplicate comparison checks birth data independently of submission references and offspring order', () => {
+  const birth: BirthSubmission = {
+    status: 'CONFIRMED', actor_id: null, fecha_efectiva: '2026-11-30', instante_efectivo: '2026-11-30T18:00:00Z',
+    gestacion_id: null, responsable_id: null, evidence_ids: [],
+    crias: [
+      { client_ref: 'original-1', folio: 'CRIA-1', sexo: 'MALE', condicion_nacimiento: 'LIVE', raza_codigo: null,
+        color_codigo: null, peso_nacimiento_kg: '3.50' },
+      { client_ref: 'original-2', folio: 'CRIA-2', sexo: 'FEMALE', condicion_nacimiento: 'LIVE', raza_codigo: null,
+        color_codigo: null, peso_nacimiento_kg: 3.2 },
+    ],
+  }
+  const sameBirth = { ...birth, instante_efectivo: '2026-11-30T12:00:00-06:00',
+    crias: [birth.crias[1], { ...birth.crias[0], client_ref: 'new-1', folio: 'cria-1', peso_nacimiento_kg: 3.5 }] }
+  assert.deepEqual(birthDifferences(birth, sameBirth), [])
+  assert.deepEqual(birthDifferences(birth, { ...sameBirth, instante_efectivo: '2026-11-30T13:00:00-06:00',
+    crias: [sameBirth.crias[0], { ...sameBirth.crias[1], peso_nacimiento_kg: 4 }] }), ['Hora del parto', 'Datos de las crías'])
 })
 
 test('a correction against an older birth version cannot be approved from the active association', () => {

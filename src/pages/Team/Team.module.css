@@ -127,8 +127,14 @@
   gap: .6rem;
 }
 
-.reference {
+.person {
+  display: grid;
+  gap: .15rem;
   overflow-wrap: anywhere;
+}
+
+.person small {
+  color: var(--muted);
 }
 
 .operationFields,

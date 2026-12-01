@@ -47,15 +47,13 @@ export function ConnectedRequestDetail({ associationId, request, ranchName, refr
       <header className={styles.requestPageHeading}>
         <div>
           <h1>{requestKind(request.kind)}</h1>
-          {ranchName && <p className={styles.requestPageSubject}>{ranchName}</p>}
+          <p className={styles.requestPageSubject}>{request.ranch_name || ranchName || 'Rancho sin nombre disponible'}</p>
         </div>
         <span className={styles.requestStatus} data-status={status} role="status">{status}</span>
       </header>
       <dl className={styles.requestOverview}>
         <div><dt>Fecha de solicitud</dt><dd><time dateTime={request.requested_at}>{requestDate(request.requested_at)}</time></dd></div>
         <div><dt>Solicitante</dt><dd>{request.requested_by?.nombre || '—'}</dd></div>
-        <div><dt>Referencia de la solicitud</dt><dd>{request.id}</dd></div>
-        <div><dt>Referencia del rancho</dt><dd>{request.ranch_id}</dd></div>
       </dl>
       <div className={styles.requestDetailGrid}>
         <div className={styles.requestDetailColumn}>

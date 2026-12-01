@@ -7,18 +7,14 @@ import { Pager, ResourceState } from '../Connected/ResourceState'
 import { ReviewEvidenceLink } from '../Connected/ReviewEvidenceLink'
 import { ReviewNavigation } from '../Connected/ReviewNavigation'
 import { ReviewResolutionForm } from '../Connected/ReviewResolutionForm'
-import { duplicateDecisions, duplicateResolutionMessage, duplicateResolutionPath, duplicateReviewsPath, duplicateStatuses } from './duplicateData'
+import { birthConditionLabel, birthDifferences, duplicateDecisions, duplicateResolutionMessage, duplicateResolutionPath, duplicateReviewsPath, duplicateStatuses, sexLabel } from './duplicateData'
 import type { BirthSubmission, DuplicateReview, DuplicateStatus } from './duplicateData'
+import { ranchDate, requestDate } from '../Requests/affiliationRequests'
 import styles from './DuplicateReviews.module.css'
-
-const dateTime = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
-const sexLabel: Record<string, string> = { MALE: 'Macho', FEMALE: 'Hembra', UNDETERMINED: 'Sin determinar' }
-const birthConditionLabel: Record<string, string> = { LIVE: 'Nacido vivo', STILLBORN: 'Mortinato' }
 
 function DateTime({ value }: { value: string | null }) {
   if (!value) return '—'
-  const date = new Date(value)
-  return <time dateTime={value}>{Number.isNaN(date.getTime()) ? value : dateTime.format(date)}</time>
+  return <time dateTime={value}>{requestDate(value)}</time>
 }
 
 export function DuplicateReviews({ associationId }: { associationId?: string }) {
@@ -30,9 +26,9 @@ export function DuplicateReviews({ associationId }: { associationId?: string }) 
   return (
     <main id="posibles-duplicados" className={ui.page} tabIndex={-1}>
       <header className={ui.pageHeader}>
-        <div><h1>Posibles duplicados</h1><p>Revisión de partos con coincidencias de registro.</p></div>
+        <div><h1>Posibles partos duplicados</h1><p>Compara las capturas para decidir si corresponden al mismo parto.</p></div>
       </header>
-      <ReviewNavigation current="duplicates" />
+      <ReviewNavigation current="duplicates" associationId={associationId} />
       {!associationId || !membership ? <p>Selecciona una asociación para consultar sus revisiones.</p> :
         !canReview ? <p>Tu perfil no tiene permiso para revisar posibles duplicados de esta asociación.</p> :
         <AssociationDuplicateReviews key={`${session.user?.id}:${session.generation}:${associationId}`} associationId={associationId} />}
@@ -70,12 +66,12 @@ function AssociationDuplicateReviews({ associationId }: { associationId: string 
     {resolutionMessage && <p role="status">{resolutionMessage}</p>}
     <ResourceState {...reviews} retry={refresh} />
     {rows && <>
-      <RanchTable label="Revisiones de posibles partos duplicados" columns={['Rancho', 'Madre', 'Primer registro', 'Registro en revisión', 'Estado', 'Acción']}
+      <RanchTable label="Revisiones de posibles partos duplicados" columns={['Rancho', 'Folio de la madre', 'Fecha del parto', 'Capturó', 'Estado', 'Acción']}
         rows={rows.map((item) => ({ id: item.id, cells: [
-          <span key="ranch" className={styles.reference}>{item.ranch_name || item.ranch_id}</span>,
-          <span key="mother" className={styles.reference}>{item.madre_id}</span>,
-          <DateTime key="first" value={item.primer_envio.created_at} />,
-          <DateTime key="second" value={item.captura.receipt.received_at} />,
+          item.ranch_name || 'Nombre no disponible',
+          item.madre_folio || 'Folio no disponible',
+          ranchDate(item.captura.fecha_efectiva),
+          item.captura.actor_name || 'Nombre no disponible',
           duplicateStatuses.find((filter) => filter.value === item.status)?.label,
           <button id={`duplicate-${item.id}`} key="action" type="button" className={ui.textAction} onClick={() => setSelectedId(item.id)}
             aria-expanded={selected?.id === item.id}>Comparar registros</button>,
@@ -112,22 +108,30 @@ function DuplicateComparison({ review, associationId, refresh, onResolved, close
 }) {
   const { user } = useSession()
   const ownCapture = review.captura.actor_id === user?.id
+  const differences = birthDifferences(review.primer_envio, review.captura)
   return <>
-    <h2 id="duplicate-review-heading">Comparación de partos</h2>
-    <p className={styles.reference}>{review.ranch_name || review.ranch_id} · {review.coincidencia === 'PREGNANCY' ? 'Coincidencia por madre y gestación' : 'Coincidencia por madre y fecha del parto'}</p>
-    <p>Referencia de la madre <span className={styles.reference}>{review.madre_id}</span></p>
+    <div className={styles.reviewHeading}>
+      <h2 id="duplicate-review-heading">Comparación de partos</h2>
+      <button type="button" className={ui.textAction} onClick={close}>Cerrar comparación</button>
+    </div>
+    <p>{review.ranch_name || 'Rancho sin nombre disponible'} · {review.madre_folio ? `Madre con folio ${review.madre_folio}` : 'Folio de la madre no disponible'}</p>
+    <p>{review.coincidencia === 'PREGNANCY' ? 'Ambas capturas corresponden a la misma madre y gestación.' : 'Ambas capturas coinciden por madre y fecha del parto.'}</p>
+    <div className={styles.differences}>
+      <h3>Diferencias entre las capturas</h3>
+      {differences.length ? <ul>{differences.map((difference) => <li key={difference}>{difference}</li>)}</ul>
+        : <p>No se encontraron diferencias en la fecha, la hora ni en los datos de las crías.</p>}
+    </div>
     <div className={styles.comparison}>
       <Submission title={review.primer_envio.tipo === 'BIRTH' ? 'Primer parto registrado' : 'Primera captura'} submission={review.primer_envio}
-        reference={review.primer_envio.id} version={review.primer_envio.version} receivedAt={review.primer_envio.created_at} />
-      <Submission title="Captura comparada" submission={review.captura} reference={review.id} version={review.version} receivedAt={review.captura.receipt.received_at} />
+        receivedAt={review.primer_envio.created_at} />
+      <Submission title="Captura en revisión" submission={review.captura} receivedAt={review.captura.receipt.received_at} />
     </div>
     {review.resolucion && (
       <div className={styles.resolution}>
         <h3>Resolución registrada</h3>
         <p>{duplicateDecisions.find((option) => option.value === review.resolucion?.decision)?.label} · <DateTime value={review.resolucion.resolved_at} /></p>
         <p>{review.resolucion.motivo}</p>
-        <p>Referencia de quien resolvió <span className={styles.reference}>{review.resolucion.resolved_by}</span></p>
-        <p>Versión del primer envío al resolver {review.resolucion.first_resource_version}</p>
+        {review.resolucion.resolved_by_name && <p>Resolución registrada por {review.resolucion.resolved_by_name}.</p>}
         {review.status === 'ADMITTED_DISTINCT' && review.captura.revision_institucional && review.captura.status === 'UNDER_REVIEW' &&
           <p>La captura sigue pendiente de revisión institucional.</p>}
       </div>
@@ -137,34 +141,27 @@ function DuplicateComparison({ review, associationId, refresh, onResolved, close
       <ReviewResolutionForm path={duplicateResolutionPath(associationId, review.ranch_id, review.id)} version={review.version} firstResourceVersion={review.primer_envio.version}
         decisions={duplicateDecisions} onResolved={onResolved} refresh={refresh} />
     </>)}
-    <button type="button" className={ui.textAction} onClick={close}>Cerrar comparación</button>
   </>
 }
 
-function Submission({ title, submission, reference, version, receivedAt }: {
+function Submission({ title, submission, receivedAt }: {
   title: string
   submission: BirthSubmission
-  reference: string
-  version: number
   receivedAt: string
 }) {
   return (
     <section className={styles.submission}>
       <h3>{title}</h3>
-      <dl className={styles.reference}>
-        <div><dt>Referencia del envío</dt><dd>{reference}</dd></div>
-        <div><dt>Versión actual</dt><dd>{version}</dd></div>
+      <dl>
+        <div><dt>Capturó</dt><dd>{submission.actor_name || 'Nombre no disponible'}</dd></div>
+        {submission.responsible_name && submission.responsable_id !== submission.actor_id && <div><dt>Responsable</dt><dd>{submission.responsible_name}</dd></div>}
+        <div><dt>Fecha del parto</dt><dd>{submission.instante_efectivo ? <DateTime value={submission.instante_efectivo} /> : ranchDate(submission.fecha_efectiva)}</dd></div>
         <div><dt>Recibido</dt><dd><DateTime value={receivedAt} /></dd></div>
-        <div><dt>Fecha del parto</dt><dd>{submission.fecha_efectiva || '—'}</dd></div>
-        <div><dt>Hora del parto</dt><dd><DateTime value={submission.instante_efectivo} /></dd></div>
-        {submission.gestacion_id && <div><dt>Referencia de gestación</dt><dd>{submission.gestacion_id}</dd></div>}
-        {submission.actor_id && <div><dt>Referencia de quien capturó</dt><dd>{submission.actor_id}</dd></div>}
-        {submission.responsable_id && <div><dt>Referencia de responsable</dt><dd>{submission.responsable_id}</dd></div>}
-        {submission.parto_id && <div><dt>Referencia del parto admitido</dt><dd>{submission.parto_id}</dd></div>}
+        <div><dt>Crías registradas</dt><dd>{submission.crias.length}</dd></div>
       </dl>
       <RanchTable label={`Crías de ${title.toLowerCase()}`} columns={['Folio', 'Sexo', 'Condición al nacer', 'Raza', 'Color', 'Peso al nacer (kg)']}
         rows={submission.crias.map((child) => ({ id: child.client_ref, cells: [
-          child.folio || 'Sin folio', sexLabel[child.sexo] ?? child.sexo, birthConditionLabel[child.condicion_nacimiento] ?? child.condicion_nacimiento,
+          child.folio || 'Sin folio', sexLabel[child.sexo] ?? '—', birthConditionLabel[child.condicion_nacimiento] ?? '—',
           child.raza_codigo || '—', child.color_codigo || '—', child.peso_nacimiento_kg ?? '—',
         ] }))} />
       <h4>Evidencia</h4>

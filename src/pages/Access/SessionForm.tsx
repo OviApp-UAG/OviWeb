@@ -20,7 +20,7 @@ export function SessionForm({ reauthenticate = false }: { reauthenticate?: boole
       const work = reauthenticate ? apiSession.reauthenticate(password) : apiSession.login(identifier, password)
       void work.then(() => {
         setPassword('')
-        if (!reauthenticate) window.location.hash = apiSession.getSnapshot().phase === 'unverified' ? '#acceso/verificacion' : '#ranchos-afiliados'
+        if (!reauthenticate) window.location.hash = apiSession.getSnapshot().phase === 'unverified' ? '#acceso/verificacion' : '#inicio'
         else if (window.location.hash.startsWith('#acceso')) window.location.hash = '#cuenta'
       }).catch((cause: unknown) => {
         setPassword('')

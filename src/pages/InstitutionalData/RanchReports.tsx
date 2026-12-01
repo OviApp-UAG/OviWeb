@@ -4,6 +4,7 @@ import type { AnimalData } from '../../api/types'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
 import { Pager, ResourceState } from '../Connected/ResourceState'
+import { animalLabel } from '../Connected/animalLabels'
 import { FinancialRecords } from './FinancialRecords'
 import { FinancialCommands } from './FinancialCommands'
 import styles from './InstitutionalData.module.css'
@@ -119,7 +120,7 @@ function Indicators({ ranch, permissions, finance, scopePath, own }: {
         setRevision((value) => value + 1)
       }}>
         <DateFields dates={dates} setDates={setDates} cut />
-        <label>Referencia de cohorte (opcional)<input value={cohort} onChange={(event) => setCohort(event.target.value)} maxLength={40} /></label>
+        <details><summary>Filtrar por grupo de animales</summary><label>Referencia del grupo<input value={cohort} onChange={(event) => setCohort(event.target.value)} maxLength={40} /></label></details>
         <button>Consultar indicadores</button>
       </form>
       {error && <p role="alert">{error}</p>}
@@ -222,11 +223,11 @@ function FeedBudgetReport({ ranch }: { ranch: Ranch }) {
             const checked = event.target.checked
             setAnimals((current) => {
               const updated = { ...current }
-              if (checked) updated[item.id] = item.folio || item.id
+              if (checked) updated[item.id] = animalLabel(item)
               else delete updated[item.id]
               return updated
             })
-          }} /> {item.folio || item.id}</label>)}
+          }} /> {animalLabel(item)}</label>)}
       </div></fieldset>}
       <Pager pagination={candidates.result?.meta.pagination} onPage={setAnimalPage} />
       <p>{Object.keys(animals).length} animales seleccionados (máximo 100 por consulta).</p>

@@ -5,6 +5,8 @@ import { useResource } from '../../api/useResource'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
 import { ResourceState } from '../Connected/ResourceState'
+import { RecoveryReference } from '../Connected/RecoveryReference'
+import { dateLabel } from '../Connected/animalLabels'
 import styles from './InstitutionalData.module.css'
 
 const sections = [
@@ -40,24 +42,22 @@ export function RanchExports({ ranch, permissions, associationId, scopePath }: {
   const manifest = result.result?.data
   const belongsToRanch = manifest?.id === id && manifest.alcance?.tipo === 'RANCH' && manifest.alcance.ranch_id === ranch.id &&
     manifest.alcance.association_id === associationId
-  const setExport = (exportId: string) => { setReference(exportId); setId(exportId); setRevision((value) => value + 1) }
+  const setExport = (exportId: string) => { setError(''); setId(exportId); setRevision((value) => value + 1) }
 
   return <section className={`${ui.panel} ${styles.filters}`}>
     <h2>Exportaciones · {ranch.name}</h2>
     {!canRead ? <p>Tu perfil necesita permiso de lectura de exportaciones.</p> : <>
       {canCreate ? <CreateExport path={path} ranchId={ranch.id} permissions={permissions} onCreated={setExport} /> :
-        <p>Consulta exportaciones propias autorizadas para este rancho mediante su referencia.</p>}
-      <form className={styles.form} onSubmit={(event) => {
+        <p>Abre una exportación guardada para descargar sus archivos.</p>}
+      <details><summary>Abrir una exportación anterior</summary><form className={styles.form} onSubmit={(event) => {
         event.preventDefault()
         const value = reference.trim().toLowerCase()
         if (!uuid.test(value)) { setError('Escribe una referencia de exportación válida.'); return }
-        setError('')
         setExport(value)
       }}>
-        <label>Referencia de una exportación<input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={40} required /></label>
-        <button>Consultar exportación</button>
-      </form>
-      {error && <p role="alert">{error}</p>}
+        <label>Referencia guardada<input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={40} required /></label>
+        <button>Abrir exportación</button>
+      </form>{error && <p role="alert">{error}</p>}</details>
       <ResourceState {...result} retry={() => setRevision((value) => value + 1)} />
       {manifest && !belongsToRanch && <p role="alert">La respuesta no corresponde a la exportación ni al rancho elegidos.</p>}
       {manifest && belongsToRanch && <ExportManifest key={manifest.id} manifest={manifest} path={detailPath} />}
@@ -171,18 +171,18 @@ function ExportManifest({ manifest, path }: { manifest: Manifest; path: string }
   return <div className={styles.results}>
     <h3>Exportación preparada</h3>
     <dl className={styles.facts}>
-      <div><dt>Referencia</dt><dd>{manifest.id}</dd></div><div><dt>Corte</dt><dd>{manifest.fecha_corte}</dd></div>
-      <div><dt>Esquema</dt><dd>{manifest.schema_version}</dd></div>
+      <div><dt>Datos al</dt><dd>{dateLabel(manifest.fecha_corte)}</dd></div>
       <div><dt>Secciones</dt><dd>{manifest.sections.map((value) => sections.find(({ id }) => id === value)?.label ?? value).join(', ')}</dd></div>
     </dl>
     <RanchTable label="Archivos de la exportación" columns={['Parte', 'Archivo', 'Tamaño', 'Acción']}
       rows={[...manifest.parts, ...(manifest.manifest_parts ?? [])].map((part) => ({ id: String(part.part_number), cells: [
-        part.part_number, part.filename, `${number.format(part.bytes)} bytes`,
+        part.part_number, part.content_type === xlsxType ? 'Hoja de Excel' : 'Datos de la exportación (JSON)', `${number.format(part.bytes)} bytes`,
         <button type="button" key="download" disabled={busy !== undefined} className={ui.textAction} onClick={() => void download(part)}>
           {part.part_number === busy ? 'Descargando…' : 'Descargar parte'}
         </button>,
       ] }))} />
     {error && <p role="alert">{error}</p>}
+    <RecoveryReference value={manifest.id} label="Guardar esta exportación para después" />
   </div>
 }
 

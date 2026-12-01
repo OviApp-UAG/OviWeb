@@ -11,6 +11,11 @@ export const duplicateDecisions = [
 
 export type DuplicateStatus = (typeof duplicateStatuses)[number]['value']
 
+export const sexLabel: Readonly<Record<string, string>> = {
+  MALE: 'Macho', FEMALE: 'Hembra', UNDETERMINED: 'Sin determinar', UNKNOWN: 'Sin determinar',
+}
+export const birthConditionLabel: Readonly<Record<string, string>> = { LIVE: 'Nacido vivo', STILLBORN: 'Nacido muerto' }
+
 export type CapturedOffspring = {
   client_ref: string
   folio: string | null
@@ -24,6 +29,8 @@ export type CapturedOffspring = {
 export type BirthSubmission = {
   status: string
   actor_id: string | null
+  actor_name?: string | null
+  responsible_name?: string | null
   fecha_efectiva: string | null
   instante_efectivo: string | null
   gestacion_id: string | null
@@ -42,6 +49,7 @@ export type DuplicateReview = {
   ranch_name: string
   association_id: string
   madre_id: string
+  madre_folio?: string | null
   status: DuplicateStatus
   coincidencia: 'PREGNANCY' | 'MOTHER_DATE'
   captura: BirthSubmission & { receipt: { received_at: string } }
@@ -50,9 +58,30 @@ export type DuplicateReview = {
     decision: (typeof duplicateDecisions)[number]['value']
     motivo: string
     resolved_by: string
+    resolved_by_name?: string | null
     resolved_at: string
     first_resource_version: number
   }
+}
+
+export function birthDifferences(first: BirthSubmission, second: BirthSubmission) {
+  const differences: string[] = []
+  if (first.fecha_efectiva !== second.fecha_efectiva) differences.push('Fecha del parto')
+  else if (first.instante_efectivo !== second.instante_efectivo &&
+    (!first.instante_efectivo || !second.instante_efectivo || Date.parse(first.instante_efectivo) !== Date.parse(second.instante_efectivo))) {
+    differences.push('Hora del parto')
+  }
+  if (first.crias.length !== second.crias.length) differences.push('Número de crías')
+  else {
+    const offspring = (birth: BirthSubmission) => birth.crias.map((child) => JSON.stringify([
+      child.folio?.trim().toUpperCase() || null, child.sexo || null, child.condicion_nacimiento || null,
+      child.raza_codigo || null, child.color_codigo || null,
+      child.peso_nacimiento_kg == null ? null : Number(child.peso_nacimiento_kg),
+    ])).sort()
+    const firstOffspring = offspring(first)
+    if (offspring(second).some((child, index) => child !== firstOffspring[index])) differences.push('Datos de las crías')
+  }
+  return differences
 }
 
 export function duplicateReviewsPath(associationId: string, page: number, status: DuplicateStatus) {

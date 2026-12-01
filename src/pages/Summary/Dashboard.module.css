@@ -1,0 +1,91 @@
+.producerLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.ranchPanel {
+  padding: clamp(1.4rem, 5cqi, 3rem);
+  border-radius: var(--radius);
+  background: #244337;
+  color: #fffaf0;
+}
+
+.ranchPanel h2 {
+  margin: .25rem 0 1rem;
+  font: 400 clamp(1.9rem, 5cqi, 3.1rem)/1.08 var(--display-font);
+  overflow-wrap: anywhere;
+}
+
+.ranchPanel label {
+  display: grid;
+  gap: .3rem;
+  max-width: 22rem;
+}
+
+.ranchPanel p, .context { color: #e3eadb; }
+.ranchPanel button { color: inherit; }
+.ranchPanel .cutDate { margin-top: .6rem; font-size: .875rem; }
+
+.ranchFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.4rem 2.5rem;
+  margin: 1.4rem 0 0;
+}
+
+.ranchFacts div { display: grid; gap: .2rem; }
+.ranchFacts dt { order: 1; color: #e3eadb; }
+.ranchFacts dd { margin: 0; font: 400 2.3rem/1 var(--display-font); }
+
+.primaryLink {
+  display: inline-flex;
+  align-items: center;
+  gap: .9rem;
+  min-height: 2.75rem;
+  margin-top: 1.5rem;
+  padding: .65rem 1rem;
+  border-radius: .55rem;
+  background: #fcf4de;
+  color: #253b2c;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.primaryLink:hover { background: #fff; }
+.secondaryLink { display: block; width: fit-content; margin-top: 1rem; color: #f2e7c1; }
+.ranchPanel :focus-visible { outline-color: #f9df9e; }
+.quickLinks { padding: 1.25rem; }
+.quickLinks h2 { margin: 0 0 .75rem; }
+.quickLinks a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .8rem;
+  padding: .9rem 0;
+  border-top: 1px solid var(--border);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.quickLinks a:hover { text-decoration: underline; }
+.quickLinks small { display: block; color: var(--muted); font-weight: 400; }
+.overviewTitle { margin: 0 0 .9rem; font-size: 1.15rem; }
+.metricGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
+.metric { padding: 1rem; }
+.metric a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: .3rem .75rem;
+  color: var(--text);
+  font-weight: 650;
+  text-decoration: none;
+}
+.metric a:hover { color: var(--green); text-decoration: underline; }
+.metricNumber { grid-column: 1 / -1; font: 400 2.4rem/1.15 var(--display-font); }
+
+@container (max-width: 43rem) {
+  .producerLayout { grid-template-columns: 1fr; }
+}

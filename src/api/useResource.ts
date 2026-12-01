@@ -18,5 +18,7 @@ export function useResource<T>(path?: string, revision = 0) {
     )
     return () => controller.abort()
   }, [path, key, active])
-  return state.key === key ? { ...state, loading: active && !state.result && !state.error } : { loading: active, result: undefined, error: undefined }
+  if (state.key !== key) return { loading: active, result: undefined, error: undefined }
+  const { result, error } = state
+  return { result, error, loading: active && !result && !error }
 }

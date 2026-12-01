@@ -57,7 +57,7 @@ function Entries({ ranchId, scopePath }: { ranchId: string; scopePath: string })
       <dl className={styles.facts}>{Object.entries({
         'Categoría': entry.categoria_codigo, 'Contraparte': entry.contraparte || '—', 'Pago registrado': entry.fecha_pago || '—',
         'Monto pagado (MXN)': entry.paid_amount_mxn, 'Saldo pendiente (MXN)': entry.outstanding_amount_mxn,
-        'Ajuste de asiento': entry.adjusts_entry_id || '—', 'Versión': entry.version,
+        'Tipo de registro': entry.adjusts_entry_id ? 'Ajuste' : 'Original', 'Versión': entry.version,
       }).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <button type="button" className={ui.textAction} onClick={() => setSelected('')}>Cerrar detalle</button>
     </section>}

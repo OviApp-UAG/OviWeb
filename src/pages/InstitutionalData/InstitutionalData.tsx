@@ -1,32 +1,30 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { dataRoutes } from '../../app/routes'
 import type { DataView } from '../../app/routes'
 import { useResource } from '../../api/useResource'
 import { useSession } from '../../api/useSession'
 import type { Membership, RanchData } from '../../api/types'
 import ui from '../../components/ui/ui.module.css'
+import { DataNavigation } from '../Connected/DataNavigation'
 import { Pager, ResourceState } from '../Connected/ResourceState'
 import { RanchExports } from './RanchExports'
 import { RanchReports } from './RanchReports'
 import styles from './InstitutionalData.module.css'
 
 type Ranch = { id: string; name: string }
-type ViewProps = { view: DataView; associationId?: string }
+type ReportSource = 'association' | 'owned'
+type ViewProps = { view: DataView; associationId?: string; preferredScope?: ReportSource }
 
-export function InstitutionalData({ view, associationId }: ViewProps) {
+export function InstitutionalData({ view, associationId, preferredScope }: ViewProps) {
   const session = useSession()
   if (session.phase !== 'authenticated') return null
   return <main id="datos" className={ui.page} tabIndex={-1}>
     <header className={ui.pageHeader}><div><h1>Reportes y datos</h1><p>Consulta información autorizada por rancho.</p></div></header>
-    <nav className={ui.sectionNav} aria-label="Secciones de reportes y datos">
-      {Object.entries(dataRoutes).map(([href, item]) =>
-        <a key={href} href={href} aria-current={view === item.view ? 'page' : undefined}>{item.label}</a>)}
-    </nav>
+    <DataNavigation view={view} scope={preferredScope} associationId={associationId} />
     {view === 'offline' && <p>La consulta sin conexión requiere copias protegidas y con vigencia comprobable. Aún no está disponible en el portal.</p>}
     {(view === 'indicators' || view === 'exports') && <ReportScope
-      key={`${session.user?.id}:${session.generation}:${associationId}:${view}`}
-      view={view} associationId={associationId} memberships={session.user?.memberships ?? []} />}
+      key={`${session.user?.id}:${session.generation}:${associationId}:${view}:${preferredScope}`}
+      view={view} associationId={associationId} preferredScope={preferredScope} memberships={session.user?.memberships ?? []} />}
   </main>
 }
 
@@ -35,15 +33,16 @@ function grants(membership?: Membership) {
   return new Set(Array.isArray(permissions) && permissions.every((item) => typeof item === 'string') ? permissions : [])
 }
 
-function ReportScope({ view, associationId, memberships }: {
-  view: 'indicators' | 'exports'; associationId?: string; memberships: readonly Membership[]
+function ReportScope({ view, associationId, memberships, preferredScope }: {
+  view: 'indicators' | 'exports'; associationId?: string; memberships: readonly Membership[]; preferredScope?: ReportSource
 }) {
-  const [source, setSource] = useState<'association' | 'owned'>('association')
-  const [selectedOwnId, setSelectedOwnId] = useState('')
   const ownRanches = memberships.filter((item) => item.scope_type === 'RANCH' && item.profile === 'OWNER')
-  const selectedOwn = ownRanches.find((item) => item.scope_id === selectedOwnId)
   const association = memberships.find((item) => item.scope_type === 'ASSOCIATION' && item.scope_id === associationId)
   const permissions = grants(association)
+  const hasAssociationScope = Boolean(associationId && permissions.has('affiliation.read_shared'))
+  const [source, setSource] = useState<ReportSource>(preferredScope ?? (ownRanches.length && !hasAssociationScope ? 'owned' : 'association'))
+  const [selectedOwnId, setSelectedOwnId] = useState(ownRanches.find((item) => item.principal)?.scope_id ?? ownRanches[0]?.scope_id ?? '')
+  const selectedOwn = ownRanches.find((item) => item.scope_id === selectedOwnId)
 
   function report(ranch: Ranch, membership?: Membership) {
     const allowed = membership ? grants(membership) : permissions
@@ -56,7 +55,7 @@ function ReportScope({ view, associationId, memberships }: {
   }
 
   return <>
-    {ownRanches.length > 0 && <div className={ui.tabs} role="group" aria-label="Ámbito del reporte">
+    {!preferredScope && ownRanches.length > 0 && hasAssociationScope && <div className={ui.tabs} role="group" aria-label="Ámbito del reporte">
       <button type="button" aria-pressed={source === 'association'} onClick={() => setSource('association')}>Asociación activa</button>
       <button type="button" aria-pressed={source === 'owned'} onClick={() => setSource('owned')}>Ranchos propios</button>
     </div>}

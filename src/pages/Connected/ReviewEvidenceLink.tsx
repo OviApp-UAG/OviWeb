@@ -3,7 +3,7 @@ import { apiSession } from '../../api/browserSession'
 import ui from '../../components/ui/ui.module.css'
 import styles from './ReviewResolutionForm.module.css'
 
-export function ReviewEvidenceLink({ id, position }: { id: string; position: number }) {
+export function ReviewEvidenceLink({ id, position, label = `archivo ${position}` }: { id: string; position: number; label?: string }) {
   const [status, setStatus] = useState<{ busy?: boolean; url?: string; error?: string }>({})
   const pending = useRef<AbortController>(undefined)
 
@@ -29,10 +29,9 @@ export function ReviewEvidenceLink({ id, position }: { id: string; position: num
   }
 
   return <div className={styles.evidence}>
-    <span>Archivo {position} · {id}</span>
-    {status.url && <a href={status.url} target="_blank" rel="noreferrer">Abrir evidencia {position}</a>}
+    {status.url && <a href={status.url} target="_blank" rel="noreferrer">Abrir {label}</a>}
     <button className={ui.textAction} type="button" onClick={() => void loadLink()} disabled={status.busy}>
-      {status.busy ? 'Solicitando enlace…' : `${status.url ? 'Renovar' : 'Solicitar'} enlace de evidencia ${position}`}
+      {status.busy ? 'Preparando archivo…' : status.url ? `Renovar enlace del ${label}` : `Ver ${label}`}
     </button>
     {status.error && <span role="alert">{status.error}</span>}
   </div>

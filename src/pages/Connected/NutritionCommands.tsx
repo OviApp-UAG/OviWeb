@@ -78,7 +78,7 @@ function CatalogCommand({ path, resource, onChanged }: { path: string; resource:
       </fieldset>
     </form>
     {error && <p role="alert">{error}</p>}
-    {saved && <p role="status">Guardaste {saved.nombre} · versión {saved.version} · referencia {saved.id}.</p>}
+    {saved && <p role="status">Se guardó {saved.nombre} (versión {saved.version}).</p>}
   </>
 }
 

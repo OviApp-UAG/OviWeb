@@ -1,3 +1,13 @@
+.advancedLookup {
+  margin-block: 1rem;
+}
+
+.advancedLookup summary {
+  color: var(--muted);
+  cursor: pointer;
+  margin-block-end: .65rem;
+}
+
 .lookup {
   display: flex;
   flex-wrap: wrap;

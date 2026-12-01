@@ -6,23 +6,22 @@
   justify-items: center;
   gap: .85rem;
   padding: clamp(1rem, 5vw, 3rem);
-  background: var(--background);
+  background: #f5f1e5;
 }
 
 .card {
-  width: min(100%, 30rem);
-  border-radius: 8px;
+  width: min(100%, 28rem);
+  border: 0;
+  background: transparent;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: .9rem;
-  padding: 1rem clamp(1rem, 5vw, 1.65rem);
-  border-bottom: 1px solid var(--border);
+  padding: .25rem 0 2rem;
   color: var(--green);
-  font-size: .875rem;
-  font-weight: 650;
+  font: 400 1.55rem/1 var(--display-font);
 }
 
 .brand img {
@@ -32,13 +31,39 @@
 .content {
   display: grid;
   gap: 1.25rem;
-  padding: clamp(1rem, 5vw, 1.65rem);
+  padding: 0;
 }
 
 .content h1 {
   margin: 0;
-  font-size: 1.6rem;
-  letter-spacing: -.035em;
+  font: 400 clamp(2.4rem, 4.4vw, 3.8rem)/1.06 var(--display-font);
+  letter-spacing: -.055em;
+}
+
+.intro { max-width: 32ch; color: var(--muted); }
+
+.withPhoto {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  align-content: stretch;
+  gap: 0;
+  padding: 0;
+}
+
+.withPhoto .card { width: min(100% - 2 * var(--page-gutter), 27rem); padding-block: clamp(2rem, 6vh, 5rem); }
+.withPhoto button[type="submit"] { width: 100%; }
+
+.photo { position: relative; align-self: stretch; width: 100%; min-height: 100svh; background: #c4ae85; }
+.photo img { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; }
+
+@media (max-width: 47rem) {
+  .withPhoto {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+  .photo { grid-row: 1; min-height: clamp(8rem, 28vw, 14rem); }
+  .withPhoto .card { padding-block: 1.4rem 2.5rem; }
+  .brand { padding-bottom: 1.35rem; }
 }
 
 .links {

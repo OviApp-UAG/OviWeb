@@ -16,5 +16,5 @@ type RanchName = { id: string; nombre: string; affiliation: { association_id: st
 
 export function useScopedRanchNames(associationId: string, enabled: boolean) {
   const resource = useResource<RanchName[]>(enabled ? `/associations/${encodeURIComponent(associationId)}/ranches/?page_size=100` : undefined)
-  return (id: string) => resource.result?.data.find((ranch) => ranch.id === id && ranch.affiliation.association_id === associationId)?.nombre || id
+  return (id: string) => resource.result?.data.find((ranch) => ranch.id === id && ranch.affiliation.association_id === associationId)?.nombre || 'Nombre no disponible'
 }

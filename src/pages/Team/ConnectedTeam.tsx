@@ -6,6 +6,7 @@ import type { Membership, RanchData } from '../../api/types'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
 import { Pager, ResourceState } from '../Connected/ResourceState'
+import { invitationRecipient, memberName, memberStatus, permissionName, profileName, statusName } from './personLabels'
 import { TeamOperation } from './TeamOperation'
 import type { TeamCommand } from './TeamOperation'
 import styles from './Team.module.css'
@@ -14,12 +15,9 @@ const profiles = {
   ASSOCIATION_ADMIN: 'Administrador', EVALUATOR: 'Técnico evaluador', ASSOCIATION_VETERINARIAN: 'Veterinario institucional',
 } as const
 type Profile = keyof typeof profiles
-const statuses: Record<string, string> = {
-  ACTIVE: 'Activo', REVOKED: 'Revocado', PENDING: 'Pendiente', ACCEPTED: 'Aceptada', REJECTED: 'Rechazada', CANCELLED: 'Cancelada', EXPIRED: 'Caducada',
-}
-type Entry = { id: string; version: number; profile: Profile; status: string; permissions: string[]; ranch_ids: string[]; created_at: string }
-type Member = Entry & { user_id: string; valid_from: string; valid_until: string | null }
-type Invitation = Entry & { association_id: string; expires_at: string }
+type Entry = { id: string; version: number; profile: Profile; status: string; permissions: string[]; ranch_ids: string[]; ranch_names?: Record<string, string> }
+type Member = Entry & { user_id: string; nombre?: string | null; valid_from: string; valid_until: string | null }
+type Invitation = Entry & { association_id: string; expires_at: string; phone_hint?: string }
 type ProfileLimit = { code: Profile; version: string; permissions: string[]; requires_professional_accreditation: boolean }
 type Edit = { type: 'invite' } | { type: 'resend' | 'cancel'; target: Invitation } | { type: 'assign' | 'revoke'; target: Member }
 
@@ -36,18 +34,23 @@ function teamPath(id: string) {
   return `/associations/${encodeURIComponent(id)}`
 }
 
-function assignedRanches(ids: string[]) {
-  return ids.length ? <details><summary>{ids.length} ranchos</summary><ul>{ids.map((id) => <li key={id}>{id}</li>)}</ul></details> : '—'
+function assignedRanches(item: Entry) {
+  if (item.profile === 'ASSOCIATION_ADMIN') return 'Toda la asociación'
+  if (!item.ranch_ids.length) return 'Sin ranchos asignados'
+  const title = item.ranch_ids.length === 1 ? '1 rancho' : `${item.ranch_ids.length} ranchos`
+  const name = (id: string) => item.ranch_names?.[id] || 'Rancho sin nombre disponible'
+  if (item.ranch_ids.length === 1) return name(item.ranch_ids[0])
+  return <details><summary>{title}</summary><ul>{item.ranch_ids.map((id) => <li key={id}>{name(id)}</li>)}</ul></details>
 }
 
 function grants(permissions: string[]) {
   const codes = Array.isArray(permissions) ? [...new Set(permissions.filter((permission) => typeof permission === 'string'))] : []
-  return codes.length ? <details className={styles.invitationPermissions}><summary>Ver permisos ({codes.length})</summary>
-    <ul>{codes.map((permission) => <li key={permission}>{permission}</li>)}</ul></details> : 'Sin permisos'
+  return codes.length ? <details className={styles.invitationPermissions}><summary>Ver permisos</summary>
+    <ul>{codes.map((permission) => <li key={permission}>{permissionName(permission)}</li>)}</ul></details> : null
 }
 
 function statusBadge(status: string) {
-  const label = statuses[status] ?? status
+  const label = statusName(status)
   return <span className={styles.status} data-status={label}>{label}</span>
 }
 
@@ -63,19 +66,19 @@ export function ConnectedTeam({ associationId, showInvitations }: { associationI
   const membership = session.user?.memberships.find((item) => item.scope_type === 'ASSOCIATION' && item.scope_id === associationId &&
     item.profile === 'ASSOCIATION_ADMIN' && Array.isArray(item.permissions))
   return <main className={ui.page} id="equipo" tabIndex={-1}>
-    <header className={ui.pageHeader}><div><h1>Equipo y asignaciones</h1><p>Integrantes, permisos e invitaciones de la asociación activa.</p></div></header>
-    <nav className={styles.tabs} aria-label="Secciones de equipo">
+    <header className={ui.pageHeader}><div><h1>Equipo de la asociación</h1><p>Consulta quién tiene acceso y qué ranchos tiene a cargo.</p></div></header>
+    {membership?.permissions.includes('vinculo.read') && membership.permissions.includes('vinculo.manage_institutional_members') && <nav className={styles.tabs} aria-label="Secciones de equipo">
       <a href="#equipo" aria-current={!showInvitations ? 'page' : undefined}>Integrantes</a>
       <a href="#equipo/invitaciones" aria-current={showInvitations ? 'page' : undefined}>Invitaciones</a>
-    </nav>
+    </nav>}
     {associationId && membership ? <AssociationTeam key={`${session.user?.id}:${session.generation}:${associationId}:${showInvitations}`}
-      associationId={associationId} showInvitations={showInvitations} membership={membership} userId={session.user?.id} /> :
+      associationId={associationId} showInvitations={showInvitations} membership={membership} userId={session.user?.id} userName={session.user?.nombre} /> :
       <p>{associationId ? 'Tu cuenta no puede administrar el equipo de esta asociación.' : 'Selecciona una asociación para consultar su equipo.'}</p>}
   </main>
 }
 
-function AssociationTeam({ associationId, showInvitations, membership, userId }: {
-  associationId: string; showInvitations: boolean; membership: Membership; userId?: string
+function AssociationTeam({ associationId, showInvitations, membership, userId, userName }: {
+  associationId: string; showInvitations: boolean; membership: Membership; userId?: string; userName?: string
 }) {
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
@@ -87,6 +90,7 @@ function AssociationTeam({ associationId, showInvitations, membership, userId }:
   const path = teamPath(associationId)
   const invitations = useResource<Invitation[]>(showInvitations && canReadTab ? `${path}/member-invitations/?page=${page}` : undefined, revision)
   const members = useResource<Member[]>(!showInvitations && canReadTab ? `${path}/members/?page=${page}` : undefined, revision)
+  const showMemberActions = canManage && members.result?.data.some((item) => item.user_id !== userId && item.status === 'ACTIVE')
   const refresh = () => {
     setEdit(undefined)
     setPage(1)
@@ -100,10 +104,10 @@ function AssociationTeam({ associationId, showInvitations, membership, userId }:
     {!canReadTab && <p>Tu cuenta no tiene permiso para consultar esta sección.</p>}
     <ResourceState {...(showInvitations ? invitations : members)} retry={refresh} />
     {invitations.result && <>
-      <RanchTable label="Invitaciones enviadas por tu cuenta" columns={['Referencia', 'Perfil', 'Ranchos asignados', 'Permisos', 'Creada', 'Vence', 'Estado', 'Acciones']}
+      <RanchTable label="Invitaciones enviadas por tu cuenta" columns={['Destinatario', 'Acceso', 'Ranchos', 'Vence', 'Estado', 'Acciones']}
         rows={invitations.result.data.filter((item) => item.association_id === associationId).map((item) => ({ id: item.id, cells: [
-          item.id, profiles[item.profile] ?? item.profile, assignedRanches(item.ranch_ids), grants(item.permissions),
-          formatDate(item.created_at), formatDate(item.expires_at), statusBadge(item.status),
+          invitationRecipient(item.phone_hint), <div key="profile">{profileName(item.profile)}{grants(item.permissions)}</div>,
+          assignedRanches(item), formatDate(item.expires_at), statusBadge(item.status),
           <div key="actions" className={styles.actions}>
             {['PENDING', 'EXPIRED'].includes(item.status) && <button type="button" className={ui.textAction} aria-haspopup="dialog"
               onClick={() => setEdit({ type: 'resend', target: item })}>Reenviar</button>}
@@ -114,15 +118,18 @@ function AssociationTeam({ associationId, showInvitations, membership, userId }:
       <Pager pagination={invitations.result.meta.pagination} onPage={setPage} />
     </>}
     {members.result && <>
-      <RanchTable label="Integrantes del equipo" columns={['Integrante', 'Perfil', 'Ranchos asignados', 'Permisos', 'Estado', 'Acciones']}
+      <RanchTable label="Integrantes del equipo" columns={['Integrante', 'Acceso', 'Ranchos', 'Estado', ...(showMemberActions ? ['Acciones'] : [])]}
         rows={members.result.data.map((item) => ({ id: item.id, cells: [
-          item.user_id === userId ? 'Tu cuenta' : item.user_id, profiles[item.profile] ?? item.profile,
-          assignedRanches(item.ranch_ids), grants(item.permissions), statusBadge(item.status),
-          canManage && item.user_id !== userId && item.status === 'ACTIVE' ? <div key="actions" className={styles.actions}>
+          <span key="person" className={styles.person}><strong>{memberName(item.user_id === userId ? userName || item.nombre : item.nombre, item.status === 'REVOKED')}</strong>
+            {item.user_id === userId && <small>Tu cuenta</small>}
+          </span>,
+          <div key="profile">{profileName(item.profile)}{grants(item.permissions)}</div>,
+          assignedRanches(item), statusBadge(memberStatus(item)),
+          ...(showMemberActions ? [item.user_id !== userId && item.status === 'ACTIVE' ? <div key="actions" className={styles.actions}>
             {canAssign(item) && <button type="button" className={ui.textAction} aria-haspopup="dialog"
               onClick={() => setEdit({ type: 'assign', target: item })}>Asignar ranchos</button>}
             <button type="button" className={ui.textAction} aria-haspopup="dialog" onClick={() => setEdit({ type: 'revoke', target: item })}>Revocar</button>
-          </div> : '—',
+          </div> : '—'] : []),
         ] }))} />
       <Pager pagination={members.result.meta.pagination} onPage={setPage} />
     </>}
@@ -152,7 +159,7 @@ function useCandidates(associationId: string, live: boolean, pending: boolean) {
     }
     void Promise.allSettled([
       live ? list<RanchData>(`${scope}/ranches/?page_size=100`) : Promise.resolve([]),
-      pending ? list<{ ranch_id: string; kind: string; association_id: string }>(`${scope}/affiliation-requests/?page_size=100&status=PENDING`) : Promise.resolve([]),
+      pending ? list<{ ranch_id: string; ranch_name?: string; kind: string; association_id: string }>(`${scope}/affiliation-requests/?page_size=100&status=PENDING`) : Promise.resolve([]),
     ]).then(([directory, requests]) => {
       if (signal.aborted) return
       const candidates = new Map<string, Candidate>()
@@ -160,8 +167,8 @@ function useCandidates(associationId: string, live: boolean, pending: boolean) {
         if (ranch.affiliation?.association_id === associationId) candidates.set(ranch.id, { id: ranch.id, label: ranch.nombre })
       }
       if (requests.status === 'fulfilled') for (const request of requests.value) {
-        if (request.association_id === associationId && request.kind === 'AFFILIATION' && !candidates.has(request.ranch_id)) {
-          candidates.set(request.ranch_id, { id: request.ranch_id, label: `${request.ranch_id} · Afiliación pendiente`, pending: true })
+        if (request.association_id === associationId && request.kind === 'AFFILIATION' && request.ranch_name && !candidates.has(request.ranch_id)) {
+          candidates.set(request.ranch_id, { id: request.ranch_id, label: `${request.ranch_name} · Afiliación pendiente`, pending: true })
         }
       }
       setState({ key, items: [...candidates.values()], error: directory.status === 'rejected' || requests.status === 'rejected'
@@ -188,10 +195,12 @@ function TeamEdit({ edit, associationId, permissions, close, saved, refresh }: {
     choosingRanches && chosenProfile === 'EVALUATOR' && permissions.includes('affiliation.resolve'))
   const options = new Map(candidates.items.map((item) => [item.id, item]))
   if (edit.type === 'assign') for (const id of edit.target.ranch_ids) {
-    if (!options.has(id)) options.set(id, { id, label: id })
+    if (!options.has(id)) options.set(id, { id, label: edit.target.ranch_names?.[id] || 'Rancho asignado sin nombre disponible' })
   }
   const needsReason = edit.type === 'assign' || edit.type === 'revoke' || edit.type === 'cancel'
-  const reference = 'target' in edit ? ('user_id' in edit.target ? edit.target.user_id : edit.target.id) : undefined
+  const person = 'target' in edit
+    ? ('user_id' in edit.target ? memberName(edit.target.nombre) : invitationRecipient(edit.target.phone_hint))
+    : undefined
 
   function makeCommand(): TeamCommand {
     const motivo = reason.trim()
@@ -213,18 +222,18 @@ function TeamEdit({ edit, associationId, permissions, close, saved, refresh }: {
   }
 
   return <TeamOperation title={titles[edit.type]} action={titles[edit.type]} makeCommand={makeCommand} close={close} saved={saved} refresh={refresh}>
-    {reference && <p className={styles.reference}>Referencia {reference}</p>}
+    {person && <p><strong>{person}</strong>{'target' in edit && <> · {profileName(edit.target.profile)}</>}</p>}
     {edit.type === 'invite' && <>
       <label>Teléfono con clave internacional<input required type="tel" autoComplete="tel" placeholder="+52…"
         value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
       <label>Perfil<select value={profile} onChange={(event) => { setProfile(event.target.value as Profile); setRanches([]) }}>
         {Object.entries(profiles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
-      <p>La persona deberá aceptar la invitación en OviApp. La concesión depende de los permisos vigentes del administrador.</p>
+      <p>La invitación aparecerá en OviApp cuando la persona verifique ese teléfono en su cuenta.</p>
       <ResourceState {...catalog} retry={() => setProfileRevision((value) => value + 1)} />
-      {limits && <details><summary>Límites del perfil (versión {limits.version})</summary>
+      {limits && <details><summary>Qué puede hacer esta persona</summary>
         {limits.requires_professional_accreditation && <p>Requiere acreditación profesional.</p>}
-        <ul>{limits.permissions.map((permission) => <li key={permission}>{permission}</li>)}</ul>
+        <ul>{limits.permissions.map((permission) => <li key={permission}>{permissionName(permission)}</li>)}</ul>
       </details>}
     </>}
     {choosingRanches && <fieldset className={styles.ranchFields}>

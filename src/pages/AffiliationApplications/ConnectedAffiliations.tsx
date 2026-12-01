@@ -22,7 +22,7 @@ export function ConnectedAffiliations({ associationId, showWithdrawals }: { asso
     <nav className={ui.sectionNav} aria-label="Afiliaciones">
       <a href="#afiliaciones" aria-current={!showWithdrawals ? 'page' : undefined}>Incorporaciones</a>
       <a href="#afiliaciones/bajas" aria-current={showWithdrawals ? 'page' : undefined}>Bajas</a>
-      <a href="#afiliaciones/propias">Mis ranchos</a>
+      <a href="#solicitudes">Volver a solicitudes</a>
     </nav>
     {associationId && grants.includes('affiliation.resolve') ? (
       <AffiliationInbox key={`${user?.id}:${generation}:${associationId}:${showWithdrawals}`} associationId={associationId}
@@ -52,7 +52,7 @@ function AffiliationInbox({ associationId, showWithdrawals, title, canReadRanche
     {cases.rows && <>
       <RanchTable label={title} columns={['Rancho', 'Fecha de solicitud', 'Solicitante', 'Estado', 'Acción']} rows={cases.rows.map((item) => ({
         id: item.id,
-        cells: [ranchName(item.ranch_id), <time key="requested" dateTime={item.requested_at}>{requestDate(item.requested_at)}</time>,
+        cells: [item.ranch_name || ranchName(item.ranch_id), <time key="requested" dateTime={item.requested_at}>{requestDate(item.requested_at)}</time>,
           item.requested_by?.nombre || '—', statuses.find(({ value }) => value === item.status)?.singular ?? item.status,
           <div key="actions">
             <a href={requestHref(item.id, associationId)}>Ver trámite</a>

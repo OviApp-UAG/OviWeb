@@ -18,7 +18,7 @@ export function RegistrationForm() {
   const pending = useRef(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [accountId, setAccountId] = useState('')
+  const [registered, setRegistered] = useState(false)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     if (pending.current || !noticeVersion) return
@@ -30,7 +30,7 @@ export function RegistrationForm() {
     setSubmitting(true)
     setError('')
     try {
-      const id = await registerAccount({
+      await registerAccount({
         nombre: String(form.get('nombre')).trim(),
         telefono: String(form.get('telefono')).trim(),
         email: String(form.get('email')).trim(),
@@ -38,7 +38,7 @@ export function RegistrationForm() {
         privacy_notice_version: noticeVersion,
         privacy_accepted: true,
       })
-      setAccountId(id)
+      setRegistered(true)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Ocurrió un error al crear la cuenta.')
     } finally {
@@ -47,12 +47,11 @@ export function RegistrationForm() {
     }
   }
 
-  if (accountId) {
+  if (registered) {
     return <div className={styles.registrationResult} role="status">
       <strong>Cuenta registrada</strong>
       <p>Ya puedes iniciar sesión con el correo o teléfono y la contraseña que registraste.</p>
       <a href="#acceso">Iniciar sesión</a>
-      <p>Referencia de la cuenta <code>{accountId}</code></p>
     </div>
   }
 

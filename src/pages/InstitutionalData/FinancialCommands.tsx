@@ -12,7 +12,8 @@ type Command = Record<string, unknown>
 type Entry = { id: string; ranch_id: string; version: number; fecha_hecho: string; descripcion: string;
   outstanding_amount_mxn: string; adjusts_entry_id: string | null }
 type Period = { id: string; periodo: string; status: string; version: number;
-  missing_items: { entry_id: string; code: string }[]; pending_commitments: { entry_id: string; outstanding_amount_mxn: string }[] }
+  entries?: { entry_id: string; descripcion: string }[]; missing_items: { entry_id: string }[];
+  pending_commitments: { entry_id: string; descripcion?: string; outstanding_amount_mxn: string }[] }
 const categories = {
   INCOME: { ANIMAL_SALE: 'Venta de animales', PRODUCT_SALE: 'Venta de productos', SERVICES: 'Servicios', SUPPORT: 'Apoyo', OTHER_INCOME: 'Otros ingresos' },
   EXPENSE: { FEED: 'Alimentación', ANIMAL_PURCHASE: 'Compra de animales', MEDICINE_HEALTH: 'Medicamentos y sanidad',
@@ -74,7 +75,12 @@ function OperationForm({ path, action, build, children, onSaved, refresh, reauth
     } finally { inFlight.current = false }
   }
 
-  return <form className={styles.form} onSubmit={(event) => void submit(event)}>
+  return <form className={styles.form} onSubmit={(event) => void submit(event)} onInvalid={(event) => {
+    if (event.target instanceof HTMLElement) {
+      const advanced = event.target.closest('details')
+      if (advanced) advanced.open = true
+    }
+  }}>
     <fieldset className={styles.stacked} disabled={phase !== 'ready' || saved}>{children}</fieldset>
     {reauthenticate && !saved && <label>Confirma tu contraseña<input name="password" type="password"
       autoComplete="current-password" required disabled={phase === 'busy' || phase === 'stale'} /></label>}
@@ -205,19 +211,19 @@ function PaymentFields({ max }: { max?: string }) {
   return <div className={styles.fields}>
     <label>Fecha de pago<input name="fecha_pago" type="date" required /></label>
     <label>Importe (MXN)<input name="importe_mxn" type="number" min="0.01" max={max ?? '9999999999.99'} step="0.01" required /></label>
-    <label>Referencia de comprobante<input name="comprobante_id" pattern={uuidPattern} /></label>
+    <details><summary>Vincular un comprobante</summary><label>Referencia del comprobante<input name="comprobante_id" pattern={uuidPattern} /></label></details>
   </div>
 }
 
 function ReferencePayment({ path, onSaved }: { path: string; onSaved: () => void }) {
-  return <section className={styles.stacked}>
-    <h3>Registrar pago por referencia</h3>
+  return <details className={styles.stacked}>
+    <summary>Registrar un pago con una referencia</summary>
     <OperationForm path={(data) => `${path}${encodeURIComponent(value(data, 'entry_id'))}/payments/`}
       action="Registrar pago" onSaved={onSaved} build={payment}>
       <label>Referencia del asiento<input name="entry_id" required pattern={uuidPattern} /></label>
       <PaymentFields />
     </OperationForm>
-  </section>
+  </details>
 }
 
 function EntryCommands({ path, ranchId, revision, saved, refresh, canAdjust }: {
@@ -261,7 +267,7 @@ function EntryCommands({ path, ranchId, revision, saved, refresh, canAdjust }: {
       <p>El ajuste genera un asiento compensatorio en el periodo vigente. El original y sus pagos se conservan.</p>
       <label>Importe (MXN)<input name="importe_mxn" type="number" min="0.005" max="999999999999.9999" step="0.0001" /></label>
       <p>Deja el importe vacío para ajustar el total original.</p>
-      <label>Referencia del hecho productivo anulado<input name="productive_fact_id" pattern={uuidPattern} /></label>
+      <details><summary>Vincular un hecho productivo anulado</summary><label>Referencia del hecho productivo<input name="productive_fact_id" pattern={uuidPattern} /></label></details>
       <Reason />
     </OperationForm>}
     {entry && !hasBalance && !canAdjustEntry && <p>El asiento seleccionado no tiene acciones disponibles.</p>}
@@ -283,6 +289,7 @@ function PeriodCommands({ path, revision, canClose, canPrepare, saved, refresh }
   if (month) params.set('periodo', month)
   const resource = useResource<Period[]>(`${path}?${params}`, revision)
   const period = resource.result?.data.find(({ id }) => id === selected)
+  const descriptions = new Map(period?.entries?.map(({ entry_id, descripcion }) => [entry_id, descripcion]))
   const options = [
     { code: 'prepare', label: 'Preparar periodo', enabled: canPrepare && (period?.status === 'OPEN' || period?.status === 'PREPARED') },
     { code: 'close', label: 'Cerrar periodo', enabled: canClose && period?.status === 'PREPARED' },
@@ -305,10 +312,10 @@ function PeriodCommands({ path, revision, canClose, canPrepare, saved, refresh }
     {period && <>
       <p>{period.pending_commitments.length} compromisos con saldo y {period.missing_items.length} asientos sin clasificación para revisar.</p>
       {period.pending_commitments.length > 0 && <details><summary>Compromisos pendientes</summary><ul>
-        {period.pending_commitments.map(({ entry_id, outstanding_amount_mxn }) => <li key={entry_id}>{entry_id} · {outstanding_amount_mxn} MXN</li>)}
+        {period.pending_commitments.map(({ entry_id, descripcion, outstanding_amount_mxn }) => <li key={entry_id}>{descripcion || 'Compromiso pendiente'} · {outstanding_amount_mxn} MXN</li>)}
       </ul></details>}
       {period.missing_items.length > 0 && <details><summary>Asientos sin clasificación</summary><ul>
-        {period.missing_items.map(({ entry_id, code }) => <li key={entry_id}>{entry_id} · {code}</li>)}
+        {period.missing_items.map(({ entry_id }) => <li key={entry_id}>{descriptions.get(entry_id) || 'Registro sin categoría'}</li>)}
       </ul></details>}
     </>}
     {period && option && <>

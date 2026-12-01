@@ -1,5 +1,6 @@
 import type { AccessView } from '../../app/routes'
 import logo from '../../assets/logo.png'
+import ranchPhoto from '../../assets/ranch-login.webp'
 import { PortalForm } from '../../components/PortalForm/PortalForm'
 import ui from '../../components/ui/ui.module.css'
 import { RegistrationForm } from './RegistrationForm'
@@ -19,15 +20,17 @@ const views = {
 
 export function Access({ view }: { view: AccessView }) {
   const { title, action, note } = views[view]
+  const showPhoto = view === 'login' || view === 'register'
   return (
-    <main id="acceso" className={styles.page} tabIndex={-1}>
+    <main id="acceso" className={`${styles.page}${showPhoto ? ' ' + styles.withPhoto : ''}`} tabIndex={-1}>
       <section className={`${ui.panel} ${styles.card}`} aria-labelledby="access-title">
         <header className={styles.brand}>
-          <img src={logo} alt="" width="52" height="52" />
-          <span>OviApp · Portal de asociación</span>
+          <img src={logo} alt="" width="42" height="42" />
+          <span>OviApp</span>
         </header>
         <div className={styles.content}>
           <h1 id="access-title">{title}</h1>
+          {view === 'login' && <p className={styles.intro}>Tu rancho, tu rebaño y los trámites con tu asociación.</p>}
           {view === 'register' ? <RegistrationForm /> : view === 'login' || view === 'reauth' ? <SessionForm key={view} reauthenticate={view === 'reauth'} /> : view === 'verify' ? <VerificationForm /> : <PortalForm key={view} action={action} unavailable={note}>
             {view === 'recover' && <label>Teléfono o correo<input autoComplete="username" /></label>}
             {(view === 'recoverConfirm' || view === 'mfa') && (
@@ -36,11 +39,12 @@ export function Access({ view }: { view: AccessView }) {
             {view === 'recoverConfirm' && <label>Nueva contraseña<input type="password" autoComplete="new-password" minLength={15} maxLength={128} /></label>}
           </PortalForm>}
           <nav className={styles.links} aria-label="Opciones de acceso">
-            {view === 'login' ? <><a href="#acceso/recuperacion">Olvidé mi contraseña</a><a href="#acceso/registro">Crear cuenta</a></> : <a href="#acceso">Volver al inicio de sesión</a>}
+            {view === 'login' ? <span>¿Es tu primera vez? <a href="#acceso/registro">Crea tu cuenta</a></span> : <a href="#acceso">Volver al inicio de sesión</a>}
             {view === 'recover' && <a href="#acceso/recuperacion/confirmar">Ya tengo un código</a>}
           </nav>
         </div>
       </section>
+      {showPhoto && <div className={styles.photo}><img src={ranchPhoto} alt="" width="833" height="1250" /></div>}
     </main>
   )
 }

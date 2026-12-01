@@ -5,10 +5,12 @@ import { ApiError } from '../../api/session'
 import { useResource } from '../../api/useResource'
 import { useSession } from '../../api/useSession'
 import type { ApiResult, Membership } from '../../api/types'
+import { canViewOwnAffiliations, hasGrant } from '../../app/workspace'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
 import { Pager, ResourceState } from './ResourceState'
-import { canRevoke, grantCeiling, grantCodes, invitePermissions, ownerRanches, profileName, statusName } from './ownRanchData'
+import { invitationRecipient, memberName, memberStatus, permissionName, profileName, statusName } from '../Team/personLabels'
+import { canRevoke, grantCeiling, grantCodes, invitePermissions, ownerRanches } from './ownRanchData'
 import type { InviteProfile, OwnRanch, RanchInvitation, RanchMember, RanchProfile } from './ownRanchData'
 import styles from './Connected.module.css'
 
@@ -59,47 +61,50 @@ function RanchCommand<T>({ action, prepare, beforeSend, onSaved, onRefresh, chil
   </form>
 }
 
-export function OwnRanchWorkspace() {
+export function OwnRanchWorkspace({ startRegistration = false }: { startRegistration?: boolean }) {
   const session = useSession()
   if (session.phase !== 'authenticated' || !session.user) return null
   return <main id="ranchos-propios" className={ui.page} tabIndex={-1}>
-    <header className={ui.pageHeader}><div><h1>Ranchos propios</h1><p>Administra los ranchos donde tu cuenta tiene un vínculo de dueño.</p></div></header>
+    <header className={ui.pageHeader}><div><h1>Mis ranchos</h1><p>Consulta los datos de cada rancho y administra quién puede trabajar en él.</p></div></header>
     <nav className={ui.sectionNav} aria-label="Ranchos propios">
       <a href="#ranchos-propios" aria-current="page">Gestión del rancho</a>
-      <a href="#afiliaciones/propias">Afiliaciones propias</a><a href="#datos/inventario">Inventario</a>
+      {ownerRanches(session.user.memberships).some(canViewOwnAffiliations) && <a href="#afiliaciones/propias">Mis afiliaciones</a>}
+      {session.user.memberships.some((membership) => membership.scope_type === 'RANCH' && hasGrant(membership, 'animal.read')) &&
+        <a href="#datos/inventario">Inventario</a>}
       <a href="#cuenta/invitaciones">Invitaciones recibidas</a>
     </nav>
-    <OwnedRanches key={session.user.id} userId={session.user.id} memberships={session.user.memberships} />
+    <OwnedRanches key={session.user.id} userId={session.user.id} memberships={session.user.memberships} startRegistration={startRegistration} />
   </main>
 }
 
-function OwnedRanches({ userId, memberships }: { userId: string; memberships: Membership[] }) {
+function OwnedRanches({ userId, memberships, startRegistration }: { userId: string; memberships: Membership[]; startRegistration: boolean }) {
   const owners = ownerRanches(memberships)
   const [selected, setSelected] = useState('')
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(startRegistration)
   const [message, setMessage] = useState('')
   const [reloadError, setReloadError] = useState('')
-  const membership = owners.find((owner) => owner.scope_id === selected)
+  const membership = owners.find((owner) => owner.scope_id === selected) ?? (owners.length === 1 ? owners[0] : undefined)
   const reloadUser = async () => {
     setReloadError('')
     try { await apiSession.reloadUser() } catch { setReloadError('El rancho quedó registrado. Actualiza tus vínculos para abrirlo.') }
   }
   return <>
     <div className={styles.fields}>
-      <label>Rancho<select value={membership ? selected : ''} onChange={(event) => {
+      {owners.length > 0 && <label>Rancho<select value={membership?.scope_id ?? ''} onChange={(event) => {
         setSelected(event.currentTarget.value); setCreating(false); setMessage('')
-      }}><option value="">Selecciona un rancho</option>
+      }}>{owners.length !== 1 && <option value="">Selecciona un rancho</option>}
         {owners.map((owner) => <option key={owner.scope_id} value={owner.scope_id}>{owner.scope_name}</option>)}
-      </select></label>
+      </select></label>}
       <button type="button" aria-expanded={creating} onClick={() => { setCreating((open) => !open); setMessage('') }}>
-        {creating ? 'Cerrar registro' : 'Registrar rancho independiente'}
+        {creating ? 'Cerrar registro' : 'Registrar un rancho'}
       </button>
     </div>
     {message && <p role="status">{message}</p>}
     {reloadError && <div role="alert"><p>{reloadError}</p><button type="button" className={ui.textAction}
       onClick={() => void reloadUser()}>Actualizar vínculos</button></div>}
+    {!creating && !owners.length && <p>Los ranchos que registres aparecerán aquí.</p>}
     {creating ? <section className={`${ui.panel} ${styles.panel}`}>
-      <h2>Registrar rancho independiente</h2>
+      <h2>Datos del rancho</h2>
       <RanchCommand<OwnRanch> action="Registrar rancho" prepare={(values) => ({ path: '/ranches/', method: 'POST', values: ranchPayload(values) })}
         onSaved={(result) => {
           setSelected(result.data.id); setCreating(false)
@@ -208,11 +213,12 @@ function RanchManagement({ membership, userId }: { membership: Membership; userI
 }
 
 function Permissions({ items }: { items: string[] }) {
-  return Array.isArray(items) && items.length > 0 ? <details><summary>Ver permisos ({items.length})</summary>
-    <ul>{items.map((permission) => <li key={permission}>{permission}</li>)}</ul></details> : '—'
+  return Array.isArray(items) && items.length > 0 ? <details><summary>Ver permisos</summary>
+    <ul>{items.map((permission) => <li key={permission}>{permissionName(permission)}</li>)}</ul></details> : null
 }
 
 function Members({ path, userId, officialOwner, grants }: { path: string; userId: string; officialOwner?: string; grants: ReadonlySet<string> }) {
+  const { user } = useSession()
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
   const [selected, setSelected] = useState<RanchMember>()
@@ -223,16 +229,18 @@ function Members({ path, userId, officialOwner, grants }: { path: string; userId
     <h3>Integrantes del rancho</h3>
     {message && <p role="status">{message}</p>}
     <ResourceState {...data} retry={refresh} />
-    {data.result && <><RanchTable label="Integrantes" columns={['Cuenta', 'Perfil', 'Estado', 'Vigencia', 'Permisos', 'Acción']}
-      rows={data.result.data.map((item) => ({ id: item.id, cells: [item.user_id === userId ? 'Mi cuenta' : item.user_id,
-        profileName(item.profile), statusName(item.status), <span key="period">{dateTime(item.valid_from)}{item.valid_until && <> a {dateTime(item.valid_until)}</>}</span>,
-        <Permissions key="permissions" items={item.permissions} />,
+    {data.result && <><RanchTable label="Integrantes" columns={['Integrante', 'Acceso', 'Estado', 'Acciones']}
+      rows={data.result.data.map((item) => ({ id: item.id, cells: [
+        <span key="person"><strong>{memberName(item.user_id === userId ? user?.nombre || item.nombre : item.nombre, item.status === 'REVOKED')}</strong>
+          {item.user_id === userId && <small> · Tu cuenta</small>}</span>,
+        <div key="profile">{profileName(item.profile)}<Permissions items={item.permissions} /></div>,
+        <div key="status">{statusName(memberStatus(item))}{memberStatus(item) === 'ACTIVE' && item.valid_until && <div>Hasta {dateTime(item.valid_until)}</div>}</div>,
         canRevoke(item, officialOwner, userId, grants) ? <button type="button" className={ui.textAction} key="action" onClick={() => {
           setMessage(''); setSelected(item)
         }}>Revocar acceso</button> : '—'] }))} />
       <Pager pagination={data.result.meta.pagination} onPage={(next) => { setSelected(undefined); setPage(next) }} /></>}
     {selected && canRevoke(selected, officialOwner, userId, grants) && <section className={styles.panel} aria-label="Confirmar revocación">
-      <h4>Revocar acceso de {profileName(selected.profile).toLocaleLowerCase('es-MX')}</h4><p>Cuenta {selected.user_id}</p>
+      <h4>Revocar acceso</h4><p><strong>{memberName(selected.nombre)}</strong> · {profileName(selected.profile)}</p>
       <RanchCommand key={`${selected.id}:${selected.version}`} action="Confirmar revocación" prepare={(form) => ({
         path: `${path}members/${encodeURIComponent(selected.id)}/revoke/`, method: 'POST', values: versionedReason(form, selected.version),
       })} beforeSend={selected.profile === 'OWNER' ? async (form) => {
@@ -265,13 +273,15 @@ function Invitations({ path, ranchId, grants }: { path: string; ranchId: string;
   return <>
     <h3>Invitaciones del rancho</h3>
     <button type="button" className={styles.action} onClick={() => { setEditing(undefined); setCreating((open) => !open); setMessage('') }}>
-      {creating ? 'Cerrar invitación' : 'Crear invitación'}</button>
+      {creating ? 'Cerrar invitación' : 'Invitar integrante'}</button>
     {creating && <InviteForm path={path} grants={grants} onSave={() => saved('Invitación interna creada.')} />}
     {message && <p role="status">{message}</p>}
     <ResourceState {...data} retry={refresh} />
-    {data.result && <><RanchTable label="Invitaciones emitidas" columns={['Destinatario', 'Perfil', 'Estado', 'Vence', 'Permisos', 'Acción']}
-      rows={data.result.data.filter((item) => item.ranch_id === ranchId).map((item) => ({ id: item.id, cells: [item.telefono ?? item.id,
-        profileName(item.profile), statusName(item.status), dateTime(item.expires_at), <Permissions key="permissions" items={item.permissions} />,
+    {data.result && <><RanchTable label="Invitaciones enviadas" columns={['Destinatario', 'Acceso', 'Estado', 'Vence', 'Acciones']}
+      rows={data.result.data.filter((item) => item.ranch_id === ranchId).map((item) => ({ id: item.id, cells: [
+        invitationRecipient(item.phone_hint, item.telefono),
+        <div key="profile">{profileName(item.profile)}<Permissions items={item.permissions} /></div>,
+        statusName(item.status), dateTime(item.expires_at),
         <span key="actions">
           {(item.status === 'PENDING' || item.status === 'EXPIRED') && <button type="button" className={ui.textAction} onClick={() => {
             setCreating(false); setMessage(''); setEditing({ action: 'resend', invitation: item })
@@ -283,7 +293,7 @@ function Invitations({ path, ranchId, grants }: { path: string; ranchId: string;
       <Pager pagination={data.result.meta.pagination} onPage={(next) => { setEditing(undefined); setPage(next) }} /></>}
     {editing && <section className={styles.panel}>
       <h4>{editing.action === 'cancel' ? 'Cancelar invitación' : 'Reenviar invitación interna'}</h4>
-      <p>{profileName(editing.invitation.profile)} · {editing.invitation.telefono ?? editing.invitation.id}</p>
+      <p>{invitationRecipient(editing.invitation.phone_hint, editing.invitation.telefono)} · {profileName(editing.invitation.profile)}</p>
       <RanchCommand key={`${editing.invitation.id}:${editing.invitation.version}:${editing.action}`}
         action={editing.action === 'cancel' ? 'Confirmar cancelación' : 'Confirmar reenvío'} prepare={(form) => ({
           path: `${path}invitations/${encodeURIComponent(editing.invitation.id)}/${editing.action}/`, method: 'POST',
@@ -305,7 +315,7 @@ function InviteForm({ path, grants, onSave }: { path: string; grants: ReadonlySe
   const profile = catalog.result?.data.find((item) => item.code === selected && item.version === (selected === 'WORKER' ? '1.1' : '1.0'))
   const options = grantCeiling(profile, grants)
   return <section className={styles.panel}>
-    <h4>Nueva invitación interna</h4>
+    <h4>Invitar a trabajar en el rancho</h4>
     <ResourceState {...catalog} retry={() => setRevision((value) => value + 1)} />
     {catalog.result && !profile && <p>El perfil seleccionado no figura en el catálogo vigente.</p>}
     {catalog.result && <>
@@ -318,7 +328,7 @@ function InviteForm({ path, grants, onSave }: { path: string; grants: ReadonlySe
       })} onSaved={onSave}>
         <label>Teléfono en formato internacional<input name="telefono" type="tel" required maxLength={16} pattern="\+[1-9][0-9]{7,14}" placeholder="+52…" /></label>
         <div><strong>Permisos a conceder</strong>{options.map((permission) => <label key={permission}>
-          <input type="checkbox" name="permissions" value={permission} /> {permission}</label>)}</div>
+          <input type="checkbox" name="permissions" value={permission} /> {permissionName(permission)}</label>)}</div>
         {profile.requires_professional_accreditation && <p>La aceptación requiere acreditación profesional.</p>}
       </RanchCommand>}
     </>}

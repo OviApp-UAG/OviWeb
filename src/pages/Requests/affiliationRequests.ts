@@ -15,6 +15,7 @@ export type AffiliationRequest = {
   version: number
   kind: 'AFFILIATION' | 'WITHDRAWAL'
   ranch_id: string
+  ranch_name?: string
   association_id: string
   resource_id: string
   status: RequestStatus
@@ -36,6 +37,17 @@ const dateFormat = new Intl.DateTimeFormat('es-MX', {
 export function requestDate(value: string) {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date)
+}
+
+const calendarFormat = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeZone: 'UTC' })
+
+export function ranchDate(value?: string | null) {
+  const date = value ? new Date(`${value}T00:00:00Z`) : undefined
+  return !date || Number.isNaN(date.getTime()) ? '—' : calendarFormat.format(date)
+}
+
+export function isInternalReference(value: string) {
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
 }
 
 export function requestKind(kind: AffiliationRequest['kind']) {

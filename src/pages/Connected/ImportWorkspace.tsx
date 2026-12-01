@@ -3,16 +3,18 @@ import type { FormEvent } from 'react'
 import { apiSession } from '../../api/browserSession'
 import { useSession } from '../../api/useSession'
 import { useResource } from '../../api/useResource'
-import { dataRoutes } from '../../app/routes'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
 import { Pager, ResourceState } from './ResourceState'
+import { RecoveryReference } from './RecoveryReference'
+import { DataNavigation } from './DataNavigation'
 import styles from './Connected.module.css'
 
 type ImportRecord = { id: string; version: number; status: string; valid_units: number; invalid_units: number; applied_units: number }
 type ImportUnit = { id: string; sheet: string; rows: number[]; status: string;
   errors: { field: string; code: string; message: string }[] }
 const uuidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}'
+const unitStates: Record<string, string> = { VALID: 'Lista para importar', INVALID: 'Requiere corrección', NEEDS_REVIEW: 'En revisión', APPLIED: 'Importada', SKIPPED_DUPLICATE: 'Duplicada', REJECTED: 'Rechazada' }
 
 export function ImportWorkspace() {
   const session = useSession()
@@ -20,16 +22,14 @@ export function ImportWorkspace() {
   const ranches = session.user?.memberships.filter((item) => item.scope_type === 'RANCH' &&
     Array.isArray(item.permissions) && item.permissions.includes('data.import')) ?? []
   return <main id="datos" className={ui.page} tabIndex={-1}>
-    <header className={ui.pageHeader}><div><h1>Importaciones XLSX</h1><p>Simula y confirma datos en los ranchos donde tienes permiso directo de importación.</p></div></header>
-    <nav className={ui.sectionNav} aria-label="Reportes y datos">
-      {Object.entries(dataRoutes).map(([href, item]) => <a key={href} href={href} aria-current={item.view === 'imports' ? 'page' : undefined}>{item.label}</a>)}
-    </nav>
+    <header className={ui.pageHeader}><div><h1>Importar registros</h1><p>Sube tu archivo de Excel y revisa las filas antes de guardarlas en el rancho.</p></div></header>
+    <DataNavigation view="imports" />
     {ranches.length ? <ImportRanches key={`${session.user?.id}:${session.generation}`} ranches={ranches} /> : <p>Tu cuenta no tiene ranchos con permiso de importación.</p>}
   </main>
 }
 
 function ImportRanches({ ranches }: { ranches: { scope_id: string; scope_name: string }[] }) {
-  const [ranchId, setRanchId] = useState('')
+  const [ranchId, setRanchId] = useState(ranches.length === 1 ? ranches[0].scope_id : '')
   return <>
     <div className={styles.fields}><label>Rancho<select value={ranchId} onChange={(event) => setRanchId(event.target.value)}>
       <option value="">Selecciona un rancho</option>
@@ -65,14 +65,14 @@ function RanchImport({ base }: { base: string }) {
       uploadId.current ||= crypto.randomUUID()
       body.append('file', file); body.append('template_version', '1.0'); body.append('operation_id', uploadId.current)
       const { data } = await apiSession.request<ImportRecord>(base, { method: 'POST', body })
-      if (!data?.id) throw new Error('La API no devolvió el folio de la simulación.')
-      setReference(data.id); setReceipt(data.id)
+      if (!data?.id) throw new Error('No se pudo recuperar la revisión del archivo.')
+      setReceipt(data.id)
     })
   }
 
   return <>
     <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="import-file">
-      <h2 id="import-file">Plantilla y simulación</h2>
+      <h2 id="import-file">Revisar un archivo de Excel</h2>
       <button type="button" className={styles.action} disabled={busy} onClick={() => void perform(async () => {
         const blob = await apiSession.requestBlob(`${base}template/`, { method: 'POST', body: {} })
         const url = URL.createObjectURL(blob)
@@ -85,10 +85,12 @@ function RanchImport({ base }: { base: string }) {
           uploadId.current = ''; setFile(event.target.files?.[0])
         }} /></label><button disabled={busy}>Simular importación</button>
       </form>
-      <form className={styles.fields} onSubmit={(event) => { event.preventDefault(); setReceipt(reference.toLowerCase()) }}>
-        <label>Folio de simulación<input value={reference} onChange={(event) => setReference(event.target.value)} required pattern={uuidPattern} /></label>
-        <button disabled={busy}>Consultar simulación</button>
-      </form>
+      <details><summary>Retomar una revisión guardada</summary>
+        <form className={styles.fields} onSubmit={(event) => { event.preventDefault(); setReceipt(reference.trim().toLowerCase()) }}>
+          <label>Referencia guardada<input value={reference} onChange={(event) => setReference(event.target.value)} required pattern={uuidPattern} /></label>
+          <button disabled={busy}>Abrir revisión</button>
+        </form>
+      </details>
       {busy && <p role="status">Procesando…</p>}{error && <p role="alert">{error}</p>}
     </section>
     {receipt && <ImportSimulation key={receipt} path={`${base}${encodeURIComponent(receipt)}/`} />}
@@ -116,14 +118,18 @@ function ImportSimulation({ path }: { path: string }) {
   }
 
   return <section className={`${ui.panel} ${styles.panel}`} aria-labelledby="import-summary">
-    <h2 id="import-summary">Simulación y unidades</h2>
+    <h2 id="import-summary">Resultado de la revisión</h2>
     <ResourceState {...record} retry={reload} />
-    {record.result && <p>Folio {record.result.data.id} · {record.result.data.valid_units} válidas · {record.result.data.invalid_units} inválidas · {record.result.data.applied_units} aplicadas.</p>}
+    {record.result && <><dl className={styles.facts}>
+      <div><dt>Válidos</dt><dd>{record.result.data.valid_units}</dd></div>
+      <div><dt>Con errores</dt><dd>{record.result.data.invalid_units}</dd></div>
+      <div><dt>Importados</dt><dd>{record.result.data.applied_units}</dd></div>
+    </dl><RecoveryReference key={record.result.data.id} value={record.result.data.id} label="Guardar esta revisión para después" /></>}
     {status.error && <div role="alert"><p>{status.error}</p><button type="button" onClick={reload}>Actualizar simulación</button></div>}
     {status.success && <p role="status">{status.success}</p>}
     <ResourceState {...units} retry={reload} />
     {units.result && <><RanchTable label="Unidades de la simulación" columns={['Hoja', 'Filas', 'Estado', 'Observaciones', 'Acción']}
-      rows={units.result.data.map((unit) => ({ id: unit.id, cells: [unit.sheet, unit.rows.join(', '), unit.status,
+      rows={units.result.data.map((unit) => ({ id: unit.id, cells: [unit.sheet, unit.rows.join(', '), unitStates[unit.status] ?? '—',
         unit.errors.map(({ field, message }) => `${field ? `${field} · ` : ''}${message}`).join(' · ') || '—',
         unit.status === 'VALID' ? <label key="select"><input type="checkbox" checked={selected.includes(unit.id)} disabled={status.busy}
           onChange={(event) => setSelected((ids) => event.target.checked ? [...ids, unit.id] : ids.filter((id) => id !== unit.id))} /> Confirmar unidad</label> :

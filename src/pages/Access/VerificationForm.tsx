@@ -29,7 +29,7 @@ export function VerificationForm() {
         setCode('')
         setChallenge(undefined)
         setNotice('Contacto verificado.')
-        window.location.hash = '#cuenta'
+          window.location.hash = '#inicio'
       }) : apiSession.request<{ challenge_id: string }>(`/auth/${channel}-verifications/`, {
         method: 'POST', body: channel === 'phone' ? { telefono: contact } : { email: contact },
       }).then(({ data }) => { setChallenge(data.challenge_id); setNotice('Revisa el código recibido. Tiene vigencia limitada.') })
