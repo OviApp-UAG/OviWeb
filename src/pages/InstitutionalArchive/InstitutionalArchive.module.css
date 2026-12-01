@@ -1,0 +1,55 @@
+.lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: 1rem;
+  padding: 1rem;
+}
+
+.lookup input {
+  min-width: min(100%, 18rem);
+  min-height: 2.1rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: .35rem .5rem;
+}
+
+.lookup button {
+  min-height: 2.1rem;
+}
+
+.lookup p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.archive {
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.metadata {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .5rem 1rem;
+  margin-block: .65rem;
+}
+
+.metadata dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.metadata dd {
+  margin-inline-start: 0;
+}
+
+.record {
+  border-bottom: 1px solid var(--border);
+  padding-block: .55rem;
+}
+
+.record summary {
+  cursor: pointer;
+}

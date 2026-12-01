@@ -46,7 +46,8 @@
   white-space: nowrap;
 }
 
-.status[data-status="En revisión"] {
+.status[data-status="En revisión"],
+.status[data-status="WITHDRAWAL_PENDING"] {
   background: #fff3d9;
   color: #735414;
 }
@@ -65,4 +66,39 @@
 .record > h2 {
   margin: 0 0 .8rem;
   font-size: 1.25rem;
+}
+
+.applyFilters {
+  align-self: end;
+  min-height: 2.125rem;
+  padding: .35rem .85rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--green);
+}
+
+.sharedTable {
+  margin-top: 1.15rem;
+}
+
+.sharedRecord {
+  margin-top: 1.5rem;
+  padding: 1rem;
+}
+
+.sharedRecord dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+}
+
+.sharedRecord dt {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.sharedRecord dd {
+  margin: .25rem 0 0;
+  overflow-wrap: anywhere;
 }

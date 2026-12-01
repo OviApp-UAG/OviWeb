@@ -1,0 +1,47 @@
+.panel {
+  margin-block: 1rem;
+}
+
+.form,
+.form fieldset,
+.form label {
+  display: grid;
+  gap: .65rem;
+}
+
+.form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.form textarea {
+  width: 100%;
+  padding: .55rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.form button {
+  justify-self: start;
+  padding: .55rem .85rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--green);
+}
+
+.form button:disabled {
+  opacity: .55;
+}
+
+.evidence {
+  display: grid;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}

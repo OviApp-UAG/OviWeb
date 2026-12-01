@@ -60,6 +60,53 @@
   margin-top: 1rem;
 }
 
+.pageControls {
+  display: flex;
+  justify-content: flex-end;
+  margin-block: 1rem;
+}
+
+.pageControls label {
+  display: grid;
+  gap: .35rem;
+  font-size: .8125rem;
+}
+
+.resolutionForm {
+  display: grid;
+  gap: .75rem;
+  margin-top: .8rem;
+}
+
+.resolutionForm label {
+  display: grid;
+  gap: .35rem;
+}
+
+.resolutionForm textarea {
+  width: 100%;
+  padding: .55rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.resolutionForm button {
+  justify-self: start;
+  padding: .55rem .85rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--green);
+}
+
+.resolutionForm button:disabled {
+  opacity: .55;
+}
+
 @container (max-width: 42rem) {
   .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -16,8 +16,9 @@ export type AssociationRequest = PendingRequest & {
   resolution?: { result: 'Aprobada' | 'Rechazada' | 'Cancelada'; reason: string; occurredAt: string; by: string }
 }
 
-export function requestHref(id: string) {
-  return `#solicitudes/${encodeURIComponent(id)}`
+export function requestHref(id: string, associationId?: string) {
+  const scope = associationId ? `${encodeURIComponent(associationId)}/` : ''
+  return `#solicitudes/${scope}${encodeURIComponent(id)}`
 }
 
 export function optionsFor(items: readonly PendingRequest[], select: (item: PendingRequest) => { id: string; name: string } | undefined) {

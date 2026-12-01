@@ -1,0 +1,52 @@
+.review {
+  display: grid;
+  gap: .875rem;
+  margin-top: 1.25rem;
+  padding: 1rem;
+}
+
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+.submission,
+.resolution {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: .65rem;
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.review :is(h3, h4, dl, p) {
+  margin: 0;
+}
+
+.submission dl {
+  display: grid;
+  gap: .4rem;
+  font-size: .875rem;
+}
+
+.submission dt {
+  font-weight: 600;
+}
+
+.submission dd {
+  margin-inline-start: 0;
+}
+
+.reference {
+  overflow-wrap: anywhere;
+}
+
+.evidence {
+  display: grid;
+  gap: .5rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
