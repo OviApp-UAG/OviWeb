@@ -130,6 +130,30 @@ function InvitationInbox() {
   const pending = useRef<{ id: string; action: string; operation_id: string; base_version: number } | null>(null)
   const resource = useResource<ReceivedInvitation[]>(`/invitations/?page=${page}&page_size=25`, revision)
   const invitations = resource.result?.data.filter(isInstitutionalInvitation)
+  const canVerifyDemoPhone = user?.demo_phone_verification_available === true
+  const contactVerificationRequired = user?.contact_verification_required !== false
+
+  async function verifyDemoPhone() {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await apiSession.request('/auth/demo-phone-verification/', { method: 'POST', body: {} })
+      await apiSession.reloadUser()
+      if (!apiSession.getSnapshot().user?.phone_verified) {
+        setError('No se pudo confirmar la verificación del teléfono.')
+        return
+      }
+      setPage(1)
+      setRevision((value) => value + 1)
+      setMessage('Teléfono verificado.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudo verificar el teléfono.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function scopeLabel(row: InstitutionalInvitation) {
     return row.association_name ||
       user?.memberships.find((item) => item.scope_type === 'ASSOCIATION' && item.scope_id === row.association_id)?.scope_name ||
@@ -157,7 +181,13 @@ function InvitationInbox() {
   return <section>
     <h2>Invitaciones de asociaciones</h2>
     <p>Consulta la asociación y los permisos propuestos antes de aceptar.</p>
-    {user && !user.phone_verified && user.telefono && <p><a href="#acceso/verificacion">Verifica tu teléfono</a> para consultar las invitaciones pendientes que se enviaron a ese número.</p>}
+    {user && !user.phone_verified && user.telefono && (
+      canVerifyDemoPhone
+        ? <p><button type="button" className={ui.textAction} disabled={busy} onClick={() => void verifyDemoPhone()}>Verifica tu teléfono</button> para consultar las invitaciones pendientes que se enviaron a ese número.</p>
+        : contactVerificationRequired
+          ? <p><a href="#acceso/verificacion">Verifica tu teléfono</a> para consultar las invitaciones pendientes que se enviaron a ese número.</p>
+          : <p>Para consultar esas invitaciones se requiere un teléfono verificado. La verificación no está habilitada en este entorno.</p>
+    )}
     <ResourceState {...resource} retry={() => setRevision((value) => value + 1)} />
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message} {user?.memberships.some(({ scope_type }) => scope_type === 'ASSOCIATION') && <a href="#resumen">Ir al resumen</a>}</p>}
@@ -179,7 +209,11 @@ function InvitationInbox() {
           row.status === 'PENDING' && user?.phone_verified ? <div key="actions">
             <button type="button" className={styles.action} disabled={busy} onClick={() => respond(row, 'accept')}>Aceptar</button>{' '}
             <button type="button" className={styles.action} disabled={busy} onClick={() => respond(row, 'reject')}>Rechazar</button>
-          </div> : row.status === 'PENDING' ? <a key="verify" href="#acceso/verificacion">Verificar teléfono para responder</a> : 'Sin acciones pendientes',
+          </div> : row.status === 'PENDING' ? (
+            !canVerifyDemoPhone && contactVerificationRequired
+              ? <a key="verify" href="#acceso/verificacion">Verificar teléfono para responder</a>
+              : 'Requiere verificación del teléfono'
+          ) : 'Sin acciones pendientes',
         ] }))} /> : user?.phone_verified ? <p>No hay invitaciones de asociaciones en esta página.</p> : null}
       <Pager pagination={resource.result.meta.pagination} onPage={setPage} showResultCount={false} />
     </>}

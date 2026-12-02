@@ -13,7 +13,7 @@ El portal consume los contratos existentes de OviAPI para registro, inicio de se
 
 La demo usa `CONTACT_VERIFICATION_REQUIRED=true` en OviAPI. Se mantiene el registro con contactos sintéticos y códigos enviados por el transporte local de desarrollo. Para aceptar una invitación se requiere verificar el teléfono destinatario. Una cuenta sin vínculo institucional se incorpora desde Mi cuenta → Invitaciones recibidas.
 
-En una base exclusiva de demo habilitada en OviAPI, **Mi cuenta → Perfil → Verificar correo** aparece en las cuentas con un correo sin verificar. Un clic guarda la verificación en OviAPI y recarga el perfil. Se conserva el requisito del teléfono verificado para aceptar invitaciones. [Configuración de OviAPI](../OviAPI/README.md)
+En una base exclusiva de demo habilitada en OviAPI, **Mi cuenta → Perfil → Verificar correo** aparece en las cuentas con un correo sin verificar. Un clic guarda la verificación en OviAPI y recarga el perfil. Si el entorno también habilita la verificación de teléfono de demo, **Mi cuenta → Invitaciones recibidas → Verifica tu teléfono** verifica el número declarado y actualiza la bandeja de invitaciones. [Configuración de OviAPI](../OviAPI/README.md)
 
 Ranchos afiliados y Solicitudes usan la asociación activa seleccionada entre las membresías de `/auth/me/`. El expediente muestra únicamente los datos compartidos devueltos para esa asociación. En Solicitudes se pueden consultar las altas y bajas de afiliación y, con los permisos correspondientes, aprobar o rechazar altas y confirmar bajas.
 
