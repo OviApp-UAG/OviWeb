@@ -81,6 +81,8 @@ function AssociationTeam({ associationId, showInvitations, membership, userId, u
   associationId: string; showInvitations: boolean; membership: Membership; userId?: string; userName?: string
 }) {
   const [page, setPage] = useState(1)
+  const [memberProfile, setMemberProfile] = useState('')
+  const [memberStatusFilter, setMemberStatusFilter] = useState('')
   const [revision, setRevision] = useState(0)
   const [edit, setEdit] = useState<Edit>()
   const [message, setMessage] = useState('')
@@ -88,8 +90,11 @@ function AssociationTeam({ associationId, showInvitations, membership, userId, u
   const canManage = membership.permissions.includes('vinculo.manage_institutional_members')
   const canReadTab = showInvitations ? canManage : canRead
   const path = teamPath(associationId)
+  const memberParams = new URLSearchParams({ page: String(page), page_size: '25' })
+  if (memberProfile) memberParams.set('profile', memberProfile)
+  if (memberStatusFilter) memberParams.set('status', memberStatusFilter)
   const invitations = useResource<Invitation[]>(showInvitations && canReadTab ? `${path}/member-invitations/?page=${page}` : undefined, revision)
-  const members = useResource<Member[]>(!showInvitations && canReadTab ? `${path}/members/?page=${page}` : undefined, revision)
+  const members = useResource<Member[]>(!showInvitations && canReadTab ? `${path}/members/?${memberParams}` : undefined, revision)
   const showMemberActions = canManage && members.result?.data.some((item) => item.user_id !== userId && item.status === 'ACTIVE')
   const refresh = () => {
     setEdit(undefined)
@@ -102,6 +107,17 @@ function AssociationTeam({ associationId, showInvitations, membership, userId, u
       onClick={() => { setMessage(''); setEdit({ type: 'invite' }) }}>Invitar integrante</button>}
     {message && <p className={styles.feedback} role="status">{message}</p>}
     {!canReadTab && <p>Tu cuenta no tiene permiso para consultar esta sección.</p>}
+    {!showInvitations && canReadTab && <div className={styles.sectionHeader} role="group" aria-label="Filtros de integrantes">
+      <label>Perfil<select value={memberProfile} onChange={(event) => { setMemberProfile(event.target.value); setPage(1) }}>
+        <option value="">Todos los perfiles</option>
+        {Object.entries(profiles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
+      <label>Estado del vínculo<select value={memberStatusFilter} onChange={(event) => { setMemberStatusFilter(event.target.value); setPage(1) }}>
+        <option value="">Todos los estados</option>
+        <option value="ACTIVE">Sin revocar</option>
+        <option value="REVOKED">Revocados</option>
+      </select></label>
+    </div>}
     <ResourceState {...(showInvitations ? invitations : members)} retry={refresh} />
     {invitations.result && <>
       <RanchTable label="Invitaciones enviadas por tu cuenta" columns={['Destinatario', 'Acceso', 'Ranchos', 'Vence', 'Estado', 'Acciones']}
@@ -211,8 +227,11 @@ function TeamEdit({ edit, associationId, permissions, close, saved, refresh }: {
     const base = teamPath(associationId)
     const operation_id = crypto.randomUUID()
     const ranch_ids = ranches.filter((id) => !options.get(id)?.pending || chosenProfile === 'EVALUATOR')
-    if (edit.type === 'invite') return { path: `${base}/member-invitations/`, method: 'POST',
-      body: { operation_id, telefono: phone.trim(), profile, ranch_ids: choosingRanches ? ranch_ids : [] } }
+    if (edit.type === 'invite') {
+      if (!limits) throw new Error('Consulta el perfil antes de enviar la invitación.')
+      return { path: `${base}/member-invitations/`, method: 'POST',
+        body: { operation_id, telefono: phone.trim(), profile, ranch_ids: choosingRanches ? ranch_ids : [] } }
+    }
     const id = encodeURIComponent(edit.target.id)
     const body = { operation_id, base_version: edit.target.version }
     if (edit.type === 'assign') return { path: `${base}/members/${id}/assignments/`, method: 'PATCH',

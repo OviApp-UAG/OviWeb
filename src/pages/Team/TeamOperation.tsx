@@ -6,6 +6,7 @@ import styles from '../../components/InviteMemberDrawer/InviteMemberDrawer.modul
 import team from './Team.module.css'
 
 export type TeamCommand = { path: string; method: 'POST' | 'PATCH'; body: Record<string, unknown> }
+type TeamResult = { id: string; version: number }
 
 export function TeamOperation({ title, action, makeCommand, close, saved, refresh, children }: {
   title: string
@@ -36,7 +37,12 @@ export function TeamOperation({ title, action, makeCommand, close, saved, refres
     setError('')
     try {
       const { path, method, body } = attempt.current ??= makeCommand()
-      await apiSession.request(path, { method, body })
+      const { data, meta: { receipt } } = await apiSession.request<TeamResult>(path, { method, body })
+      if (!data || typeof data.id !== 'string' || !Number.isInteger(data.version) ||
+        !receipt || receipt.operation_id !== body.operation_id || receipt.status !== 'CONFIRMED' ||
+        receipt.resource_id !== data.id || receipt.resource_version !== data.version) {
+        throw new ApiError(502, 'No se pudo comprobar el resultado de la operación.')
+      }
       saved()
     } catch (cause) {
       const uncertain = cause instanceof ApiError && (cause.status === 0 || cause.status >= 500)
