@@ -1,5 +1,5 @@
 export type Membership = { id: string; scope_type: 'RANCH' | 'ASSOCIATION'; scope_id: string; scope_name: string; profile: string; permissions: string[]; principal: boolean }
-export type OwnUser = { id: string; version: number; nombre: string; telefono: string | null; email: string; phone_verified: boolean; email_verified: boolean; contact_verification_required?: boolean; memberships: Membership[] }
+export type OwnUser = { id: string; version: number; nombre: string; telefono: string | null; email: string; phone_verified: boolean; email_verified: boolean; contact_verification_required?: boolean; demo_email_verification_available?: boolean; memberships: Membership[] }
 export type Pagination = { page: number; page_size: number; total_items: number; total_pages: number; has_next: boolean; has_previous: boolean }
 export type OperationReceipt = {
   operation_id: string

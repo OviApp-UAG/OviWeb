@@ -20,7 +20,28 @@ export function Profile() {
   const [error, setError] = useState('')
   if (!user) return null
   const institutions = user.memberships.filter(({ scope_type }) => scope_type === 'ASSOCIATION')
+
+  async function verifyDemoEmail() {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await apiSession.request('/auth/demo-email-verification/', { method: 'POST', body: {} })
+      await apiSession.reloadUser()
+      const current = apiSession.getSnapshot().user
+      setVersion(current?.version)
+      if (current?.email_verified) setMessage('Correo electrónico verificado.')
+      else setError('No se pudo confirmar la verificación del correo.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudo verificar el correo.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return <div className={`${ui.panel} ${styles.panel}`}><h2>Perfil de tu cuenta</h2><dl className={styles.facts}><div><dt>Correo electrónico</dt><dd>{user.email || 'Sin registrar'}{user.email_verified ? ' · Verificado' : ''}</dd></div><div><dt>Teléfono</dt><dd>{user.telefono || 'Sin registrar'}{user.phone_verified ? ' · Verificado' : ''}</dd></div></dl>
+    {user.demo_email_verification_available === true && user.email && !user.email_verified &&
+      <button type="button" className={ui.textAction} disabled={busy} onClick={() => void verifyDemoEmail()}>Verificar correo</button>}
     <PortalForm action="Guardar nombre" submitting={busy} onSubmit={() => {
       setBusy(true); setError(''); setMessage('')
       void apiSession.request('/auth/me/', { method: 'PATCH', body: { nombre: nombre.trim(), base_version: version } }).then(() => apiSession.reloadUser()).then(() => { setVersion(apiSession.getSnapshot().user?.version); setMessage('Nombre actualizado.') }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'No se pudo guardar.')).finally(() => setBusy(false))
