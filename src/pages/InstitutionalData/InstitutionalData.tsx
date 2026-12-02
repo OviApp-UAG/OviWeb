@@ -31,7 +31,9 @@ export function InstitutionalData({ view, associationId }: { view: DataView; ass
     <header className={ui.pageHeader}><div><h1>Reportes y datos</h1><p>Consulta los datos compartidos con la asociación activa.</p></div></header>
     <DataNavigation view={view} associationId={associationId} />
     {!associationId || !association ? <p>Selecciona una asociación para consultar sus reportes.</p> :
-      view === 'offline' ? <p>La API aún no ofrece copias institucionales protegidas con vigencia y revocación para el portal.</p> :
+      view === 'offline' ? <p>{canReadRanches && permissions.has('animal.read')
+        ? 'Las copias para consulta sin conexión están pendientes de activación. Puedes consultar los datos compartidos en línea.'
+        : 'Tu perfil no tiene permiso para consultar el inventario compartido.'}</p> :
       !canReadRanches || !canReadReport ? <p>Tu perfil no tiene permiso para consultar esta sección.</p> :
       <AssociationRanches key={`${session.user?.id}:${session.generation}:${associationId}`} associationId={associationId}
         render={(ranch) => report(ranch, associationId)} />}
