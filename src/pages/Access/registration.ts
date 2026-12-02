@@ -1,6 +1,5 @@
-import { API_BASE_URL } from '../../config'
-
-const apiVersion = API_BASE_URL.endsWith('/v1') ? API_BASE_URL : `${API_BASE_URL}/v1`
+import { API_VERSION_URL } from '../../config'
+import { sameOriginUrl } from '../../api/sameOrigin'
 
 export type RegistrationInput = {
   nombre: string
@@ -28,12 +27,14 @@ const fields: Record<string, string> = {
 }
 
 export async function registerAccount(input: RegistrationInput) {
+  const endpoint = sameOriginUrl(`${API_VERSION_URL}/auth/register/`, window.location.origin)
   let response: Response
   try {
-    response = await fetch(`${apiVersion}/auth/register/`, {
+    response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       credentials: 'omit',
+      cache: 'no-store',
       redirect: 'error',
       body: JSON.stringify(input),
     })

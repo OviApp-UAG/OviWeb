@@ -27,7 +27,8 @@ export function Profile() {
     }}><label>Nombre<input required minLength={2} maxLength={120} value={nombre} onChange={(event) => setNombre(event.target.value)} /></label></PortalForm>
     {message && <p role="status">{message}</p>}{error && <div role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={() => { setBusy(true); void apiSession.reloadUser().then(() => { const current = apiSession.getSnapshot().user; setVersion(current?.version); setNombre(current?.nombre || ''); setError('') }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'No se pudo actualizar.')).finally(() => setBusy(false)) }}>Cargar perfil actual</button></div>}
     <h3>Mis asociaciones</h3>{institutions.length ? <ul>{institutions.map((membership) => <li key={membership.id}>{membership.scope_name} · {profileName(membership.profile)}</li>)}</ul> : <p>Aún no tienes acceso a una asociación.</p>}
-    {user.contact_verification_required !== false && <a href="#acceso/verificacion">Verificar un contacto</a>}
+    {user.contact_verification_required !== false && ((!user.phone_verified && user.telefono) || (!user.email_verified && user.email)) &&
+      <a href="#acceso/verificacion">Verificar un contacto</a>}
   </div>
 }
 
@@ -35,14 +36,61 @@ export function Sessions() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  return <div className={`${ui.panel} ${styles.panel}`}><h2>Sesiones</h2><p>Confirma tu contraseña para cerrar las sesiones en todos tus dispositivos.</p><PortalForm action="Cerrar todas las sesiones" submitting={busy} onSubmit={() => { setBusy(true); setError(''); void apiSession.reauthenticate(password).then(() => apiSession.logout(true)).then(() => { window.location.hash = '#acceso' }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'No se pudo cerrar la sesión.')).finally(() => { setPassword(''); setBusy(false) }) }}><label>Contraseña actual<input required type="password" autoComplete="current-password" maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} /></label></PortalForm>{error && <p role="alert">{error}</p>}</div>
+  return <div className={`${ui.panel} ${styles.panel}`}>
+    <h2>Sesiones</h2>
+    <p>Confirma tu identidad para cerrar las sesiones en todos tus dispositivos.</p>
+    <PortalForm action="Cerrar todas las sesiones" submitting={busy} onSubmit={() => {
+      setBusy(true)
+      setError('')
+      void apiSession.reauthenticate(password).then(() => apiSession.logout(true)).then(() => {
+        window.location.hash = '#acceso'
+      }).catch((cause: unknown) => {
+        setError(cause instanceof Error ? cause.message : 'No se pudo cerrar la sesión.')
+      }).finally(() => {
+        setPassword('')
+        setBusy(false)
+      })
+    }}>
+      <label>Contraseña actual
+        <input required type="password" autoComplete="current-password" maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} />
+      </label>
+    </PortalForm>
+    {error && <p role="alert">{error}</p>}
+  </div>
 }
 
-type InstitutionalInvitation = Omit<InvitationData, 'ranch_id'> & { association_id: string; association_name?: string }
+type InstitutionalInvitation = Omit<InvitationData, 'ranch_id' | 'telefono'> & {
+  association_id: string
+  association_name?: string
+  ranch_ids: string[]
+}
 type ReceivedInvitation = InvitationData | InstitutionalInvitation
+type AcceptedInvitation = { invitation: InstitutionalInvitation; membership: { user_id: string; profile: string; status: string; permissions: string[] } }
 
 function isInstitutionalInvitation(row: ReceivedInvitation): row is InstitutionalInvitation {
-  return 'association_id' in row && typeof row.association_id === 'string' && Boolean(row.association_id)
+  return typeof row === 'object' && row !== null && !('ranch_id' in row) &&
+    'association_id' in row && typeof row.association_id === 'string' && Boolean(row.association_id)
+}
+
+function confirmInvitationResponse(
+  result: InstitutionalInvitation | AcceptedInvitation,
+  requested: InstitutionalInvitation,
+  action: 'accept' | 'reject',
+  userId: string,
+) {
+  const accepted = typeof result === 'object' && result !== null && 'invitation' in result ? result : undefined
+  const invitation = accepted ? accepted.invitation : result
+  const valid = typeof invitation === 'object' && invitation !== null && 'association_id' in invitation && isInstitutionalInvitation(invitation) &&
+    invitation.id === requested.id && invitation.association_id === requested.association_id &&
+    invitation.status === (action === 'accept' ? 'ACCEPTED' : 'REJECTED')
+  const membership = accepted?.membership
+  if (!valid || (action === 'accept' && (
+    !membership || membership.user_id !== userId || membership.status !== 'ACTIVE' || membership.profile !== requested.profile ||
+    !Array.isArray(requested.permissions) || !Array.isArray(membership.permissions) ||
+    !membership.permissions.every((permission) => requested.permissions.includes(permission))
+  ))) {
+    throw new ApiError(502, 'No se pudo confirmar la respuesta. Actualiza las invitaciones para verificar su estado.')
+  }
 }
 
 export function Invitations() {
@@ -67,13 +115,16 @@ function InvitationInbox() {
       'Nombre de la asociación no disponible'
   }
   function respond(row: InstitutionalInvitation, action: 'accept' | 'reject') {
-    if (busy || !isInstitutionalInvitation(row)) return
+    if (busy || !user?.phone_verified || row.status !== 'PENDING' || !isInstitutionalInvitation(row)) return
     const previous = pending.current
     if (previous && (previous.id !== row.id || previous.action !== action)) { setError('Primero vuelve a consultar para comprobar el resultado de la operación pendiente.'); return }
     const operation = previous || { id: row.id, action, operation_id: crypto.randomUUID(), base_version: row.version }
     pending.current = operation
     setBusy(true); setError(''); setMessage('')
-    void apiSession.request(`/invitations/${row.id}/${action}/`, { method: 'POST', body: { operation_id: operation.operation_id, base_version: operation.base_version } }).then(async () => {
+    void apiSession.request<InstitutionalInvitation | AcceptedInvitation>(`/invitations/${encodeURIComponent(row.id)}/${action}/`, {
+      method: 'POST', body: { operation_id: operation.operation_id, base_version: operation.base_version },
+    }).then(async ({ data }) => {
+      confirmInvitationResponse(data, row, action, user.id)
       pending.current = null
       setRevision((value) => value + 1)
       setMessage(action === 'accept' ? 'Invitación aceptada.' : 'Invitación rechazada.')
@@ -85,6 +136,7 @@ function InvitationInbox() {
   return <section>
     <h2>Invitaciones de asociaciones</h2>
     <p>Consulta la asociación y los permisos propuestos antes de aceptar.</p>
+    {user && !user.phone_verified && user.telefono && <p><a href="#acceso/verificacion">Verifica tu teléfono</a> para consultar las invitaciones pendientes que se enviaron a ese número.</p>}
     <ResourceState {...resource} retry={() => setRevision((value) => value + 1)} />
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message} {user?.memberships.some(({ scope_type }) => scope_type === 'ASSOCIATION') && <a href="#resumen">Ir al resumen</a>}</p>}
@@ -103,11 +155,11 @@ function InvitationInbox() {
           </div>,
           <time key="expiry" dateTime={row.expires_at}>{new Date(row.expires_at).toLocaleString('es-MX')}</time>,
           statusName(row.status),
-          row.status === 'PENDING' ? <div key="actions">
+          row.status === 'PENDING' && user?.phone_verified ? <div key="actions">
             <button type="button" className={styles.action} disabled={busy} onClick={() => respond(row, 'accept')}>Aceptar</button>{' '}
             <button type="button" className={styles.action} disabled={busy} onClick={() => respond(row, 'reject')}>Rechazar</button>
-          </div> : 'Sin acciones pendientes',
-        ] }))} /> : <p>No hay invitaciones de asociaciones en esta página.</p>}
+          </div> : row.status === 'PENDING' ? <a key="verify" href="#acceso/verificacion">Verificar teléfono para responder</a> : 'Sin acciones pendientes',
+        ] }))} /> : user?.phone_verified ? <p>No hay invitaciones de asociaciones en esta página.</p> : null}
       <Pager pagination={resource.result.meta.pagination} onPage={setPage} showResultCount={false} />
     </>}
   </section>

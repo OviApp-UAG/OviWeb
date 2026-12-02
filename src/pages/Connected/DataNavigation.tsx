@@ -3,7 +3,7 @@ import { dataRoutes, type DataView } from '../../app/routes'
 import ui from '../../components/ui/ui.module.css'
 
 export function DataNavigation({ view, associationId }: {
-  view: DataView | 'inventory' | 'imports' | 'nutrition'; associationId?: string
+  view: DataView; associationId?: string
 }) {
   const { user } = useSession()
   const institutional = user?.memberships.find(({ scope_type, scope_id }) => scope_type === 'ASSOCIATION' && scope_id === associationId)

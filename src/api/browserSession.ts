@@ -1,12 +1,9 @@
 import { API_VERSION_URL, CSRF_BOOTSTRAP_URL } from '../config.ts'
 import { ApiError, SessionClient } from './session.ts'
+import { sameOriginUrl } from './sameOrigin.ts'
 
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('oviweb-session') : undefined
-function sameOrigin(value: string) {
-  const url = new URL(value, window.location.origin)
-  if (url.origin !== window.location.origin) throw new ApiError(0, 'El acceso necesita una conexión segura del portal con su API. Contacta al responsable del servicio.')
-  return url.href
-}
+const sameOrigin = (value: string) => sameOriginUrl(value, window.location.origin)
 function cookie(name: string) {
   try { return decodeURIComponent(document.cookie.split('; ').find((entry) => entry.startsWith(`${name}=`))?.slice(name.length + 1) || '') } catch { return '' }
 }

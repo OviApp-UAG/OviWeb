@@ -8,7 +8,3 @@ export function canReviewRecords(membership?: Membership): boolean {
   return (membership?.profile === 'ASSOCIATION_ADMIN' || membership?.profile === 'EVALUATOR_TECH') &&
     hasGrant(membership, 'correction.resolve')
 }
-
-export function canViewOwnAffiliations(membership: Membership): boolean {
-  return membership.profile === 'OWNER' && ['ranch.read', 'affiliation.request', 'affiliation.request_withdrawal'].some((grant) => hasGrant(membership, grant))
-}

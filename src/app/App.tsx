@@ -15,9 +15,7 @@ import { ConnectedCorrections } from '../pages/Requests/ConnectedCorrections'
 import { ConnectedBirthReviews } from '../pages/Requests/ConnectedBirthReviews'
 import { associationSelection } from '../features/association/activeAssociation'
 import { ConnectedSummary } from '../pages/Summary/ConnectedSummary'
-import { Summary } from '../pages/Summary/Summary'
 import { ConnectedTeam } from '../pages/Team/ConnectedTeam'
-import type { SummaryData } from '../features/association/types'
 import type { Membership } from '../api/types'
 import { accessRoutes, accountRoutes, dataRoutes, institutionalHash } from './routes'
 import { hasGrant } from './workspace'
@@ -32,14 +30,12 @@ function archiveRoute(hash: string) {
   return /^#ranchos-afiliados\/archivo\/([^/]+)\/([^/]+)$/.exec(hash)
 }
 
-function ProtectedPortal({ hash: locationHash, memberships, summaryByPeriod }: {
+function ProtectedPortal({ hash: locationHash, memberships }: {
   hash: string
   memberships: readonly Membership[]
-  summaryByPeriod?: Readonly<Record<string, SummaryData>>
 }) {
   const hash = institutionalHash(locationHash)
   const [selectedAssociation, setSelectedAssociation] = useState(() => requestRoute(hash)?.[1] ?? archiveRoute(hash)?.[1])
-  const { choices: associations, active: defaultAssociation } = associationSelection(memberships, selectedAssociation)
   const duplicatesOpen = hash === '#solicitudes/duplicados'
   const correctionsOpen = hash === '#solicitudes/correcciones'
   const birthsOpen = hash === '#solicitudes/partos'
@@ -47,7 +43,7 @@ function ProtectedPortal({ hash: locationHash, memberships, summaryByPeriod }: {
   const detailOpen = Boolean(detail)
   const archiveDetail = archiveRoute(hash)
   const linkedAssociation = detail?.[1] ?? archiveDetail?.[1]
-  const association = linkedAssociation === undefined ? defaultAssociation : associations.find(({ id }) => id === linkedAssociation)
+  const { choices: associations, active: association } = associationSelection(memberships, selectedAssociation, linkedAssociation)
   const requestId = detailOpen ? detail?.[2] ?? 'no-disponible' : undefined
   const listOpen = hash === '#solicitudes'
   const inRequests = detailOpen || listOpen || duplicatesOpen || correctionsOpen || birthsOpen
@@ -59,12 +55,14 @@ function ProtectedPortal({ hash: locationHash, memberships, summaryByPeriod }: {
   const teamInvitationsOpen = hash === '#equipo/invitaciones'
   const teamOpen = teamInvitationsOpen || hash === '#equipo'
   const historyOpen = hash === '#historial'
-  const accountRoute = accountRoutes[hash as keyof typeof accountRoutes]
-  const dataRoute = dataRoutes[hash as keyof typeof dataRoutes]
+  const needsMembership = associations.length === 0
+  const accountRoute = Object.hasOwn(accountRoutes, hash) ? accountRoutes[hash as keyof typeof accountRoutes] :
+    needsMembership ? accountRoutes['#cuenta/invitaciones'] : undefined
+  const dataRoute = Object.hasOwn(dataRoutes, hash) ? dataRoutes[hash as keyof typeof dataRoutes] : undefined
   const associationMembership = memberships.find((item) => item.scope_type === 'ASSOCIATION' && item.scope_id === association?.id)
-  const needsMembership = associations.length === 0 && !accountRoute
-  const summaryOpen = !hash || hash === '#resumen' || hash === '#actividad'
-  const contentId = needsMembership ? 'resumen' : accountRoute ? 'cuenta' : dataRoute ? 'datos' : detailOpen ? 'solicitud-detalle' :
+  const canOpenPortal = !accountRoute && Boolean(associationMembership)
+  const summaryOpen = !hash || hash === '#resumen'
+  const contentId = accountRoute ? 'cuenta' : !canOpenPortal ? 'seccion-no-disponible' : dataRoute ? 'datos' : detailOpen ? 'solicitud-detalle' :
     listOpen ? 'solicitudes-lista' : correctionsOpen ? 'solicitudes-correcciones' : birthsOpen ? 'solicitudes-partos' :
       duplicatesOpen ? 'posibles-duplicados' :
       archiveOpen ? 'archivo-institucional' : ranchesOpen ? 'ranchos-afiliados' :
@@ -74,6 +72,12 @@ function ProtectedPortal({ hash: locationHash, memberships, summaryByPeriod }: {
     ranchesOpen || archiveOpen ? 'ranches' : inAffiliations ? 'affiliations' :
       teamOpen ? 'team' : historyOpen ? 'history' : 'summary'
 
+  useEffect(() => {
+    if (needsMembership && !Object.hasOwn(accountRoutes, hash) && !Object.hasOwn(accessRoutes, hash) &&
+      window.location.hash === locationHash) {
+      window.location.replace('#cuenta/invitaciones')
+    }
+  }, [hash, locationHash, needsMembership])
 
   useEffect(() => {
     const followRequestLink = () => {
@@ -89,10 +93,9 @@ function ProtectedPortal({ hash: locationHash, memberships, summaryByPeriod }: {
 
   useEffect(() => {
     if (!hash) return
-    const target = document.getElementById(hash === '#actividad' ? 'actividad' : contentId)
+    const target = document.getElementById(contentId)
     target?.focus({ preventScroll: true })
-    if (hash === '#actividad') target?.scrollIntoView()
-    else window.scrollTo(0, 0)
+    window.scrollTo(0, 0)
   }, [locationHash, hash, contentId])
 
   return (
@@ -103,7 +106,7 @@ function ProtectedPortal({ hash: locationHash, memberships, summaryByPeriod }: {
         target?.focus({ preventScroll: true })
         target?.scrollIntoView()
       }}>Ir al contenido</a>
-      <Sidebar active={needsMembership ? 'summary' : activeSection} membership={associationMembership} />
+      <Sidebar active={activeSection} membership={associationMembership} />
       <div className={styles.content}>
       {!accountRoute && associations.length > 0 && (
         <div className={styles.associationContext}>
@@ -121,9 +124,8 @@ function ProtectedPortal({ hash: locationHash, memberships, summaryByPeriod }: {
             : association && <p>Asociación activa <strong>{association.name}</strong></p>}
         </div>
       )}
-      {(summaryOpen || needsMembership) && (summaryByPeriod && !needsMembership ? <Summary dataByPeriod={summaryByPeriod} /> :
-        <ConnectedSummary key={association?.id} associationId={association?.id} />)}
-      {!needsMembership && <>
+      {canOpenPortal && <>
+      {summaryOpen && <ConnectedSummary key={association?.id} associationId={association?.id} />}
       {(listOpen || detailOpen) && <ConnectedRequests key={association?.id} associationId={association?.id}
         requestId={requestId} />}
       {correctionsOpen && <ConnectedCorrections key={association?.id} associationId={association?.id} />}
@@ -139,19 +141,20 @@ function ProtectedPortal({ hash: locationHash, memberships, summaryByPeriod }: {
       {historyOpen && <ConnectedInstitutionalHistory key={association?.id} associationId={association?.id} />}
       {duplicatesOpen && <DuplicateReviews key={association?.id} associationId={association?.id} />}
       {dataRoute && <InstitutionalData key={association?.id} associationId={association?.id} view={dataRoute.view} />}
+      </>}
       {contentId === 'seccion-no-disponible' && <main className={ui.page} id={contentId} tabIndex={-1}>
         <header className={ui.pageHeader}><h1>Sección no disponible en OviWeb</h1></header>
-        <p>El portal está reservado al trabajo institucional de las asociaciones.</p>
+        <p>{linkedAssociation && !association ? 'Tu cuenta no tiene un vínculo vigente con la asociación de este enlace.' :
+          'El portal está reservado al trabajo institucional de las asociaciones.'}</p>
         <a href="#resumen">Volver al resumen</a>
       </main>}
-      </>}
       {accountRoute && <Account view={accountRoute.view} />}
       </div>
     </div>
   )
 }
 
-function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, SummaryData>> }) {
+function App() {
   useSessionLifecycle()
   const session = useSession()
   const [hash, setHash] = useState(() => window.location.hash)
@@ -161,16 +164,17 @@ function App({ summaryByPeriod }: { summaryByPeriod?: Readonly<Record<string, Su
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
   }, [])
-  const accessView = accessRoutes[hash as keyof typeof accessRoutes]
+  const accessView = Object.hasOwn(accessRoutes, hash) ? accessRoutes[hash as keyof typeof accessRoutes] : undefined
   if (session.phase === 'loading') return <main className={styles.loading} role="status">Comprobando sesión…</main>
+  if (session.phase === 'mfa') return <Access view="mfa" />
   if (session.phase === 'guest') return <Access key={accessView || 'login'} view={accessView === 'verify' || accessView === 'reauth' ? 'login' : accessView || 'login'} />
   if (session.phase === 'unverified') return <Access view="verify" />
   const blocked = session.phase === 'locked'
+  const lockedView = accessView === 'login' ? 'login' : 'reauth'
   return <>
-    {(blocked || accessView) && <Access key={blocked && accessView !== 'login' ? 'locked' : accessView} view={blocked ? accessView === 'login' ? 'login' : 'reauth' : accessView || 'login'} />}
+    {(blocked || accessView) && <Access key={blocked ? lockedView : accessView} view={blocked ? lockedView : accessView || 'login'} />}
     <div className={styles.protected} hidden={blocked || Boolean(accessView)} inert={blocked || Boolean(accessView)} key={session.user?.id}>
-      <ProtectedPortal hash={blocked || accessView ? protectedHash : hash} memberships={session.user?.memberships ?? []}
-        summaryByPeriod={summaryByPeriod} />
+      <ProtectedPortal hash={blocked || accessView ? protectedHash : hash} memberships={session.user?.memberships ?? []} />
     </div>
   </>
 }

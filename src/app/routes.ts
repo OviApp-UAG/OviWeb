@@ -2,9 +2,6 @@ export const accessRoutes = {
   '#acceso': 'login',
   '#acceso/registro': 'register',
   '#acceso/verificacion': 'verify',
-  '#acceso/recuperacion': 'recover',
-  '#acceso/recuperacion/confirmar': 'recoverConfirm',
-  '#acceso/segundo-factor': 'mfa',
   '#acceso/confirmar-sesion': 'reauth',
 } as const
 
@@ -29,6 +26,7 @@ export type DataView = (typeof dataRoutes)[keyof typeof dataRoutes]['view']
 
 export function institutionalHash(hash: string): string {
   const path = hash.split('?')[0]
+  if (path === '#actividad') return '#historial'
   if (path === '#inicio' || path === '#mi-rancho') return '#resumen'
   if (path === '#datos/inventario') return '#ranchos-afiliados'
   if (['#ranchos-propios', '#afiliaciones/propias', '#solicitudes/sincronizacion', '#datos/nutricion', '#datos/importaciones'].includes(path)) {

@@ -22,3 +22,9 @@ test('active association falls back only to memberships still returned by the se
   assert.equal(associationSelection([ranch, second], 'a').active?.id, 'b')
   assert.deepEqual(associationSelection([ranch], 'a'), { choices: [], active: undefined })
 })
+
+test('a deep link opens only its own association when the account has that membership', () => {
+  assert.equal(associationSelection([ranch, first, second], 'a', 'b').active?.id, 'b')
+  assert.equal(associationSelection([ranch, first], 'a', 'b').active, undefined)
+  assert.equal(associationSelection([ranch, first], 'a', ranch.scope_id).active, undefined)
+})

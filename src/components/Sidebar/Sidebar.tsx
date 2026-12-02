@@ -68,7 +68,7 @@ export function Sidebar({ active = 'summary', membership }: {
   return (
     <aside className={styles.sidebar} aria-label="Barra lateral">
       <div className={styles.sidebarBrand}>
-        <a href="#resumen" aria-label="OviApp, ir al Resumen" onClick={() => setMenuOpen(false)}>
+        <a href={membership ? '#resumen' : '#cuenta'} aria-label={membership ? 'OviApp, ir al Resumen' : 'OviApp, ir a Mi cuenta'} onClick={() => setMenuOpen(false)}>
           <img src={logo} alt="" width="50" height="50" />
         </a>
         <button className={styles.menuToggle} type="button" aria-label="Menú principal" aria-expanded={menuOpen} aria-controls="sidebar-content" onClick={() => setMenuOpen(!menuOpen)}>
@@ -78,11 +78,11 @@ export function Sidebar({ active = 'summary', membership }: {
       <div className={`${styles.sidebarContent}${menuOpen ? ' ' + styles.sidebarContentOpen : ''}`} id="sidebar-content">
         <nav className={styles.sidebarNav} aria-label="Navegación principal">
           <ul>
-            <li>
+            {membership && <li>
               <a className={styles.sidebarItem} href="#resumen" aria-current={active === 'summary' ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
                 <Icon name="summary" /> Resumen
               </a>
-            </li>
+            </li>}
             {navigation.filter((item) => visible[item.icon]).map((item) => (
               <li key={item.icon}>
                 <a className={styles.sidebarItem} href={item.icon in destinations ? destinations[item.icon as keyof typeof destinations] : item.href}
@@ -94,7 +94,7 @@ export function Sidebar({ active = 'summary', membership }: {
           </ul>
         </nav>
         <div className={styles.sidebarFooter}>
-          <button className={styles.sidebarItem} type="button" disabled><Icon name="help" /> Ayuda</button>
+          <a className={styles.sidebarItem} href="#cuenta/privacidad" onClick={() => setMenuOpen(false)}><Icon name="help" /> Privacidad y contacto</a>
           <button className={styles.sidebarItem} type="button" disabled={closing} onClick={() => { setClosing(true); void apiSession.logout().then(() => { window.location.hash = '#acceso' }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'No se pudo cerrar la sesión.')).finally(() => setClosing(false)) }}><Icon name="access" /> {closing ? 'Cerrando sesión…' : 'Cerrar sesión'}</button>
           {error && <p role="alert">{error}</p>}
           <a className={`${styles.sidebarItem} ${styles.sidebarProfile}`} href="#cuenta" aria-current={active === 'account' ? 'page' : undefined} onClick={() => setMenuOpen(false)}>

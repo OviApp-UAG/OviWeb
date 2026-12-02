@@ -1,10 +1,20 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { SessionClient, ApiError } from '../src/api/session.ts'
+import { sameOriginUrl } from '../src/api/sameOrigin.ts'
 import type { SessionRuntime } from '../src/api/session.ts'
 import type { OwnUser } from '../src/api/types.ts'
 
 const user: OwnUser = { id: 'user-a', version: 1, nombre: 'Cuenta de prueba', email: 'qa@example.invalid', telefono: '+525500000001', email_verified: true, phone_verified: false, memberships: [] }
+
+test('session and registration can send credentials only to the portal origin', () => {
+  const origin = 'https://portal.example.test'
+  assert.equal(sameOriginUrl('/api/v1/auth/register/', origin), `${origin}/api/v1/auth/register/`)
+  for (const url of ['https://api.example.test/register/', '//api.example.test/register/', 'http://portal.example.test/register/',
+    'https://invitado@portal.example.test/register/', 'http://[']) {
+    assert.throws(() => sameOriginUrl(url, origin), ApiError)
+  }
+})
 function ok(data: unknown, status = 200) { return new Response(status === 204 ? null : JSON.stringify({ success: true, data }), { status }) }
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done }); return { promise, resolve } }
 function setup() {
@@ -21,6 +31,7 @@ function setup() {
       if (handler) return handler(path, init)
       if (path === '/auth/login/' || path === '/auth/refresh/') return ok({ access_token: 'memory-token', session_id: 'session-a', expires_in: 900, user })
       if (path === '/auth/me/') return ok(user)
+      if (path === '/auth/reauthenticate/') return ok({ authenticated_at: '2026-12-02T12:00:00Z', valid_until: '2026-12-02T12:05:00Z' })
       return ok(null, 204)
     },
     lock: (work) => { const next = lockTail.then(work); lockTail = next.then(() => undefined, () => undefined); return next },
@@ -200,4 +211,135 @@ test('CSRF bootstrap failure prevents sending credentials', async () => {
   runtime.csrf = async () => { throw new ApiError(0, 'Cookies disabled') }
   await assert.rejects(client.login('qa', 'password'), ApiError)
   assert.equal(calls.length, 0)
+})
+
+const pendingChallenge = { challenge_id: '4469070e-60b7-414e-a036-dcd9eb6feafe', status: 'PENDING', expires_at: '2026-12-02T12:10:00Z' } as const
+
+test('MFA login 202 exposes no principal or business access before confirmation', async () => {
+  const { client, calls, intercept, notifications } = setup()
+  intercept(async (path) => {
+    if (path === '/auth/login/') return ok({ ...pendingChallenge, status: 'MFA_REQUIRED' }, 202)
+    if (path === '/auth/mfa/verify/') return ok({ access_token: 'new-memory-token', session_id: 'session-a', expires_in: 900, user })
+    if (path === '/auth/me/') return ok(user)
+    throw new Error('Unexpected request')
+  })
+  await client.login('qa', 'password')
+  assert.equal(client.getSnapshot().phase, 'mfa')
+  assert.equal(client.getSnapshot().user, undefined)
+  await assert.rejects(client.request('/ranches/'), ApiError)
+  assert.deepEqual(calls.map(({ path }) => path), ['/auth/login/'])
+  assert.deepEqual(notifications, [])
+  await client.completeMfa('012345')
+  assert.equal(client.getSnapshot().phase, 'authenticated')
+  assert.equal(client.getSnapshot().mfaChallenge, undefined)
+  assert.equal(calls[1].path, '/auth/mfa/verify/')
+  assert.deepEqual(JSON.parse(String(calls[1].init?.body)), { challenge_id: pendingChallenge.challenge_id, code: '012345' })
+  assert.equal(new Headers(calls[1].init?.headers).get('Authorization'), null)
+  assert.equal(new Headers(calls[1].init?.headers).get('X-CSRFToken'), 'csrf-cookie')
+  assert.equal(new Headers(calls[2].init?.headers).get('Authorization'), 'Bearer new-memory-token')
+  await assert.rejects(client.completeMfa('012345'), ApiError)
+})
+
+test('a canceled MFA challenge cannot be reused by the client', async () => {
+  const { client, calls, intercept } = setup()
+  intercept(async () => ok({ ...pendingChallenge, status: 'MFA_REQUIRED' }, 202))
+  await client.login('qa', 'password')
+  client.cancelMfa()
+  assert.equal(client.getSnapshot().phase, 'guest')
+  await assert.rejects(client.completeMfa('012345'), ApiError)
+  assert.equal(calls.length, 1)
+})
+
+test('recovery posts the public request and complete payload without creating a session', async () => {
+  const { client, calls, intercept } = setup()
+  intercept(async (path) => path === '/auth/recovery-requests/' ? ok(pendingChallenge, 202) : ok(null))
+  const challenge = await client.requestRecovery('qa@example.invalid')
+  assert.deepEqual(challenge, pendingChallenge)
+  if (!challenge) throw new Error('Expected challenge')
+  await client.completeRecovery(challenge, '012345', 'a new QA password', 'test-recovery-code')
+  assert.deepEqual(calls.map(({ path }) => path), [
+    '/auth/recovery-requests/',
+    `/auth/recovery-requests/${pendingChallenge.challenge_id}/complete/`,
+  ])
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { identifier: 'qa@example.invalid' })
+  assert.deepEqual(JSON.parse(String(calls[1].init?.body)), { code: '012345', new_password: 'a new QA password', recovery_code: 'test-recovery-code' })
+  assert.equal(new Headers(calls[1].init?.headers).get('Authorization'), null)
+  assert.equal(client.getSnapshot().user, undefined)
+})
+
+test('confirmed recovery clears the authenticated context and rejects outstanding protected data', async () => {
+  const { client, intercept } = setup()
+  await client.login('qa', 'password')
+  const generation = client.getSnapshot().generation
+  const response = deferred<Response>()
+  const started = deferred<void>()
+  intercept(async (path) => {
+    if (path === '/auth/me/') { started.resolve(); return response.promise }
+    return ok(null)
+  })
+  const protectedRead = client.request('/auth/me/')
+  await started.promise
+  const rejected = assert.rejects(protectedRead, ApiError)
+  await client.completeRecovery(pendingChallenge, '012345', 'a new QA password')
+  response.resolve(ok(user))
+  await rejected
+  assert.equal(client.getSnapshot().phase, 'guest')
+  assert.equal(client.getSnapshot().user, undefined)
+  assert.notEqual(client.getSnapshot().generation, generation)
+})
+
+test('logout-all sends the reauthenticated request without a device selector', async () => {
+  const { client, calls } = setup()
+  await client.login('qa', 'password')
+  await client.reauthenticate('password')
+  await client.logout(true)
+  const command = calls.at(-1)
+  assert.equal(command?.path, '/auth/logout-all/')
+  assert.equal(command?.init?.method, 'POST')
+  assert.deepEqual(JSON.parse(String(command?.init?.body)), {})
+  assert.equal(client.getSnapshot().phase, 'guest')
+})
+
+test('contact change reloads the profile only after confirmation and submits only the requested contact and code', async () => {
+  const { client, calls, intercept } = setup()
+  await client.login('qa', 'password')
+  const newEmail = 'changed@example.invalid'
+  intercept(async (path) => {
+    if (path === '/auth/contact-changes/') return ok(pendingChallenge, 202)
+    if (path === '/auth/me/') return ok({ ...user, email: newEmail })
+    return ok(null)
+  })
+  const challenge = await client.requestContactChange('EMAIL', newEmail)
+  assert.equal(client.getSnapshot().user?.email, user.email)
+  await client.confirmContactChange(challenge, '012345')
+  await client.reloadUser()
+  assert.equal(client.getSnapshot().user?.email, newEmail)
+  assert.deepEqual(calls.slice(-3).map(({ path }) => path), [
+    '/auth/contact-changes/',
+    `/auth/verifications/${pendingChallenge.challenge_id}/confirm/`,
+    '/auth/me/',
+  ])
+  assert.deepEqual(JSON.parse(String(calls[2].init?.body)), { kind: 'EMAIL', new_value: newEmail })
+  assert.deepEqual(JSON.parse(String(calls[3].init?.body)), { code: '012345' })
+})
+
+test('reauthentication carries an entered OTP and confirmed password change revokes the local session', async () => {
+  const { client, calls, intercept, notifications } = setup()
+  await client.login('qa', 'password')
+  await client.reauthenticate('password', '012345')
+  assert.deepEqual(JSON.parse(String(calls[2].init?.body)), { password: 'password', totp_code: '012345' })
+  intercept(async () => ok(null))
+  await client.changePassword('password', 'a new QA password')
+  assert.equal(calls.at(-1)?.path, '/auth/password-changes/')
+  assert.deepEqual(JSON.parse(String(calls.at(-1)?.init?.body)), { current_password: 'password', new_password: 'a new QA password' })
+  assert.deepEqual(notifications.at(-1), { type: 'logout' })
+  assert.equal(client.getSnapshot().phase, 'guest')
+})
+
+test('unavailable security endpoints return an actionable error without exposing API details', async () => {
+  const { client, intercept } = setup()
+  intercept(async () => new Response('not found', { status: 404 }))
+  await assert.rejects(client.requestRecovery('qa@example.invalid'), (error: unknown) =>
+    error instanceof ApiError && error.status === 404 && /no está disponible/.test(error.message))
+  assert.equal(client.getSnapshot().user, undefined)
 })
