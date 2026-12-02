@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useResource } from '../../api/useResource'
+import { useSession } from '../../api/useSession'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
 import { requestHref } from '../../features/association/requests'
 import { Pager, ResourceState } from '../Connected/ResourceState'
+import { RanchIndicators } from '../InstitutionalData/RanchReports'
 import { requestDate, requestKind, statuses } from '../Requests/affiliationRequests'
 import type { AffiliationRequest } from '../Requests/affiliationRequests'
 import styles from './AffiliatedRanches.module.css'
@@ -144,30 +146,37 @@ function SharedRanches({ associationId, canReadRequests, canReadArchive }: {
   </>
 }
 
-const recordTabs = ['Resumen', 'Inventario', 'Nacimientos', 'Solicitudes', 'Historial de afiliación'] as const
+const recordTabs = ['Resumen', 'Inventario', 'Nacimientos', 'Solicitudes', 'Historial de afiliación', 'Indicadores'] as const
 
 function SharedRecord({ ranch, associationId, canReadArchive, canReadRequests, close }: {
   ranch: SharedRanch; associationId: string; canReadArchive: boolean; canReadRequests: boolean; close: () => void
 }) {
   const [tab, setTab] = useState<(typeof recordTabs)[number]>('Resumen')
+  const session = useSession()
+  const membership = session.user?.memberships.find((link) => link.scope_type === 'ASSOCIATION' && link.scope_id === associationId)
+  const canReadIndicators = membership?.permissions.includes('animal.read') === true
+  const visibleTabs = recordTabs.filter((item) => (item !== 'Solicitudes' || canReadRequests) && (item !== 'Indicadores' || canReadIndicators))
+  const activeTab = visibleTabs.includes(tab) ? tab : 'Resumen'
   return <div className={`${ui.panel} ${styles.sharedRecord}`}>
     <h2>{ranch.nombre}</h2>
     <p>Consulta institucional de solo lectura.</p>
     <div className={ui.tabs} role="group" aria-label="Secciones del expediente">
-      {recordTabs.filter((item) => item !== 'Solicitudes' || canReadRequests).map((item) =>
-        <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>{item}</button>)}
+      {visibleTabs.map((item) =>
+        <button key={item} type="button" aria-pressed={activeTab === item} onClick={() => setTab(item)}>{item}</button>)}
     </div>
-    {tab === 'Resumen' && <dl>
+    {activeTab === 'Resumen' && <dl>
       <div><dt>Ubicación</dt><dd>{[location(ranch), ranch.pais].filter(Boolean).join(', ') || 'Sin ubicación registrada'}</dd></div>
       {ranch.ubicacion_descriptiva && <div><dt>Referencia de ubicación</dt><dd>{ranch.ubicacion_descriptiva}</dd></div>}
       <div><dt>UPP</dt><dd>{ranch.upp || 'Sin UPP registrada'}</dd></div>
       <div><dt>Zona horaria</dt><dd>{ranch.timezone}</dd></div>
       <div><dt>Afiliación</dt><dd>{affiliationLabels[ranch.affiliation.status]}</dd></div>
     </dl>}
-    {tab === 'Inventario' && <p>El inventario, la ficha individual y la genealogía aún requieren una consulta limitada a la asociación activa.</p>}
-    {tab === 'Nacimientos' && <p>La API aún no ofrece la consulta de nacimientos confirmados para la asociación activa.</p>}
-    {tab === 'Solicitudes' && canReadRequests && <RanchRequests associationId={associationId} ranchId={ranch.id} />}
-    {tab === 'Historial de afiliación' && <p>La API aún no ofrece el historial de afiliación por rancho para la asociación activa.
+    {activeTab === 'Inventario' && <p>El inventario, la ficha individual y la genealogía requieren una consulta limitada a la asociación activa.</p>}
+    {activeTab === 'Nacimientos' && <p>Los nacimientos confirmados requieren una consulta limitada a la asociación activa.</p>}
+    {activeTab === 'Solicitudes' && <RanchRequests associationId={associationId} ranchId={ranch.id} />}
+    {activeTab === 'Indicadores' && <RanchIndicators inRecord ranch={{ id: ranch.id, name: ranch.nombre }}
+      scopePath={`/associations/${encodeURIComponent(associationId)}/ranches/${encodeURIComponent(ranch.id)}`} />}
+    {activeTab === 'Historial de afiliación' && <p>El historial de afiliación por rancho requiere una consulta limitada a la asociación activa.
       {canReadArchive && <> <a href="#ranchos-afiliados/archivo">Consultar el archivo institucional</a>.</>}</p>}
     <button type="button" className={ui.textAction} onClick={close}>Cerrar expediente</button>
   </div>

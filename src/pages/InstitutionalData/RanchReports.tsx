@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useResource } from '../../api/useResource'
+import { PortalForm } from '../../components/PortalForm/PortalForm'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
 import { ResourceState } from '../Connected/ResourceState'
@@ -65,38 +66,49 @@ export function RanchReports({ ranch, permissions, scopePath }: {
       <button type="button" aria-pressed={active === 'cash'} onClick={() => setReport('cash')}>Flujo de caja</button>
       <button type="button" aria-pressed={active === 'records'} onClick={() => setReport('records')}>Asientos y periodos</button>
     </div>}
-    {active === 'indicators' && indicators && <Indicators ranch={ranch} scopePath={scopePath} />}
+    {active === 'indicators' && indicators && <RanchIndicators ranch={ranch} scopePath={scopePath} />}
     {active === 'cash' && <CashFlow ranch={ranch} scopePath={scopePath} />}
     {active === 'records' && <FinancialRecords ranch={ranch} scopePath={scopePath} />}
   </>
 }
 
-function Indicators({ ranch, scopePath }: { ranch: Ranch; scopePath: string }) {
+export function RanchIndicators({ ranch, scopePath, inRecord = false }: { ranch: Ranch; scopePath: string; inRecord?: boolean }) {
   const [dates, setDates] = useState(emptyDates)
   const [cohort, setCohort] = useState('')
-  const [applied, setApplied] = useState<Dates & { cohort: string }>()
+  const [applied, setApplied] = useState<Dates & { cohort: string; visibleCohorts: string[] }>()
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
   const params = applied && datesQuery(applied)
   if (applied?.cohort) params?.set('cohorte_id', applied.cohort)
   const resource = useResource<Indicator[]>(params ? `${scopePath}/indicators/?${params}` : undefined, revision)
-  const cohorts = [...new Set(resource.result?.data.flatMap(({ cohorte_id }) => cohorte_id ? [cohorte_id] : []))]
+  const samePeriod = applied?.from === dates.from && applied.to === dates.to && applied.cut === dates.cut
+  const cohorts = applied?.cohort ? applied.visibleCohorts :
+    [...new Set(resource.result?.data.flatMap(({ cohorte_id }) => cohorte_id ? [cohorte_id] : []))]
+  const submit = () => {
+    const issue = dateRangeError(dates)
+    setError(issue)
+    if (issue) return
+    const selectedCohort = samePeriod && cohorts.includes(cohort) ? cohort : ''
+    setCohort(selectedCohort)
+    setApplied({ ...dates, cohort: selectedCohort, visibleCohorts: selectedCohort ? cohorts : [] })
+    setRevision((value) => value + 1)
+  }
+  const fields = <>
+      <DateFields dates={dates} setDates={setDates} cut />
+      {samePeriod && cohorts.length > 0 && <details><summary>Filtrar por grupo de animales</summary>
+        <label>Grupo del periodo<select value={cohort} onChange={(event) => setCohort(event.target.value)}>
+          <option value="">Todos los grupos</option>
+          {cohorts.map((id, index) => <option value={id} key={id}>Cohorte {index + 1} de esta consulta</option>)}
+        </select></label>
+      </details>}
+  </>
   return <section className={`${ui.panel} ${styles.filters}`}>
     <h2>Indicadores · {ranch.name}</h2>
-    <form className={styles.form} onSubmit={(event) => {
-      event.preventDefault()
-      const value = cohort.trim().toLowerCase()
-      const issue = dateRangeError(dates) || (value && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)
-        ? 'La referencia de la cohorte no es válida.' : '')
-      setError(issue)
-      if (issue) return
-      setApplied({ ...dates, cohort: value })
-      setRevision((value) => value + 1)
-    }}>
-      <DateFields dates={dates} setDates={setDates} cut />
-      <details><summary>Filtrar por grupo de animales</summary><label>Referencia del grupo<input value={cohort} onChange={(event) => setCohort(event.target.value)} maxLength={40} /></label></details>
-      <button>Consultar indicadores</button>
-    </form>
+    {inRecord ? <PortalForm action="Consultar indicadores" onSubmit={submit}>{fields}</PortalForm> :
+      <form className={styles.form} onSubmit={(event) => { event.preventDefault(); submit() }}>
+        {fields}
+        <button>Consultar indicadores</button>
+      </form>}
     {error && <p role="alert">{error}</p>}
     <ResourceState {...resource} retry={() => setRevision((value) => value + 1)} />
     {resource.result && <RanchTable label="Indicadores del rancho"
