@@ -11,14 +11,7 @@ Portal de asociación de OviApp. Base inicial con **React 19, TypeScript 7 y Vit
 
 El portal consume los contratos existentes de OviAPI para registro, inicio de sesión WEB, verificación de contactos, perfil y edición del nombre, reautenticación, cierre de sesión y cierre en todos los dispositivos. Una persona que aún no tiene vínculo institucional puede aceptar o rechazar una invitación de asociación desde Mi cuenta. El portal de operación requiere un vínculo institucional activo.
 
-Para la demo se mantiene el registro y puede omitirse la verificación de celular/correo
-configurando `CONTACT_VERIFICATION_REQUIRED=false` **en OviAPI**. La web consulta
-`contact_verification_required` en `/auth/me/`: cuando es `false`, entra al portal sin
-mostrar el formulario de códigos ni el enlace para verificar contactos. Los contactos no
-se presentan como verificados. La pantalla de registro conduce al inicio de sesión y los
-permisos siguen definidos por las membresías reales; una cuenta nueva no obtiene ranchos
-automáticamente. No requiere variables Vite nuevas. Desplegar ambos proyectos antes de
-activar el modo; una API anterior sin ese campo conserva el flujo estricto en la web.
+La demo usa `CONTACT_VERIFICATION_REQUIRED=true` en OviAPI. Se mantiene el registro con contactos sintéticos y códigos enviados por el transporte local de desarrollo. Para aceptar una invitación se requiere verificar el teléfono destinatario. Una cuenta sin vínculo institucional se incorpora desde Mi cuenta → Invitaciones recibidas.
 
 Ranchos afiliados y Solicitudes usan la asociación activa seleccionada entre las membresías de `/auth/me/`. El expediente muestra únicamente los datos compartidos devueltos para esa asociación. En Solicitudes se pueden consultar las altas y bajas de afiliación y, con los permisos correspondientes, aprobar o rechazar altas y confirmar bajas.
 
@@ -30,7 +23,9 @@ La creación y administración de ranchos, las solicitudes del productor, las de
 
 La entrega de códigos de verificación requiere un proveedor configurado en OviAPI. La lista de invitaciones de la cuenta combina ranchos y asociaciones en la API. OviWeb presenta únicamente las de asociación, por lo que puede haber páginas sin invitaciones institucionales.
 
-El inventario, las fichas, los nacimientos confirmados, la genealogía, el historial de afiliación y la evidencia requieren contratos de consulta que mantengan el ámbito institucional. También siguen pendientes la bandeja consolidada con tiempos y asignaciones, la actividad agregada de la asociación, generar o listar exportaciones institucionales, la consulta offline, la recuperación de cuenta, el cambio de contraseña o contactos y MFA.
+La demo reserva la pantalla de seguridad para sesiones. Recuperación, MFA y cambios de credenciales o contactos quedan fuera de su navegación. Cuando la API exige segundo factor, se detiene el acceso antes de conceder sesión. La consulta sin conexión cuenta con un cliente de transporte. Su activación requiere un ámbito institucional verificable, almacenamiento protegido y revocación de copias.
+
+El inventario, las fichas, los nacimientos confirmados, la genealogía, el historial de afiliación y la evidencia requieren consultas que mantengan el ámbito institucional. Siguen pendientes la bandeja consolidada con asignación y tiempos, la actividad agregada y la preparación de exportaciones institucionales. Consulta la [matriz de trazabilidad](docs/TRAZABILIDAD_OVIWEB.md) para ver la cobertura, permisos, estado de OviAPI y discrepancias por ruta.
 
 ## Instalar y ejecutar
 
@@ -79,13 +74,13 @@ npm run preview
 
 lint revisa el código y build comprueba TypeScript y genera dist. preview permite revisar el build localmente; no sustituye un servidor de producción. `npm test` verifica el cliente de sesión, concurrencia, respuestas tardías, conflictos, actividad e inactividad con Node (sin dependencias adicionales).
 
-`npm run test:integration` prueba el cliente contra Vite, Django y PostgreSQL reales. Es optativo y **modifica datos**: úsalo exclusivamente con una base local temporal, migrada, y una cuenta sintética `@example.invalid`, con un rancho cuyo nombre contenga `QA`, al menos un animal y una invitación pendiente a otro rancho. La cuenta debe tener permisos de consulta y edición de su perfil. Configura `OVI_WEB_TEST_IDENTIFIER` y `OVI_WEB_TEST_PASSWORD` solo en el proceso de prueba; `OVI_WEB_TEST_ORIGIN` usa `http://127.0.0.1:5173` por defecto y rechaza hosts externos. La prueba restaura el nombre y acepta la invitación, por lo que cada repetición necesita otra invitación pendiente. No usa la base de desarrollo habitual ni crea fixtures automáticamente.
+`npm run test:integration` comprueba Vite, Django y PostgreSQL reales. El ensayo **modifica datos** y exige `OVI_WEB_TEST_CONFIRM_DISPOSABLE=1`. Prepáralo solo con una base temporal en loopback, cuentas sintéticas verificadas y una carga nueva de `seed_portal_demo`. Usa `OVI_WEB_TEST_IDENTIFIER` y `OVI_WEB_TEST_PASSWORD` en el proceso de prueba. Proporciona `OVI_WEB_TEST_INVITEE_IDENTIFIER` y `OVI_WEB_TEST_INVITEE_PASSWORD` para cubrir la incorporación de una cuenta sin asociación. `OVI_WEB_TEST_ORIGIN` usa `http://127.0.0.1:5173` y rechaza hosts externos. La prueba resuelve las solicitudes de alta y baja de la semilla, consume una invitación y revoca el vínculo de prueba. Repetirla requiere un conjunto fresco de datos sintéticos. [Configuración y semilla de OviAPI](../OviAPI/docs/CONSOLIDACION_TESTING.md)
 
 ## Estructura
 
 ```text
 src/api/                   Cliente HTTP, sesión WEB y consultas protegidas
-src/pages/Connected/       Ranchos, inventario, genealogía y acciones de cuenta
+src/pages/Connected/       Acciones de cuenta y componentes de consulta compartidos
 tests/                     Pruebas de sesión e integración HTTP
 src/app/                   Navegación y estructura general del portal
 src/pages/Summary/         Pantalla Resumen
