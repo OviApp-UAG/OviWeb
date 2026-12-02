@@ -12,7 +12,6 @@ import { findRequest, requestDate, requestKind, requestsPath, statuses } from '.
 import type { AffiliationRequest, RequestStatus } from './affiliationRequests'
 import styles from './RequestsPage.module.css'
 
-type RanchName = { id: string; nombre: string; affiliation: { association_id: string } }
 type InboxQuery = { status: RequestStatus; page: number; pageSize: number }
 
 export function ConnectedRequests({ associationId, requestId }: { associationId?: string; requestId?: string }) {
@@ -32,24 +31,17 @@ export function ConnectedRequests({ associationId, requestId }: { associationId?
     )
   }
   return <AssociationRequests key={`${session.user?.id}:${session.generation}:${associationId}`} associationId={associationId}
-    requestId={requestId} canReadRanchNames={association.permissions.includes('affiliation.read_shared')} />
+    requestId={requestId} />
 }
 
-function AssociationRequests({ associationId, requestId, canReadRanchNames }: {
-  associationId: string; requestId?: string; canReadRanchNames: boolean
-}) {
+function AssociationRequests({ associationId, requestId }: { associationId: string; requestId?: string }) {
   const [query, setQuery] = useState<InboxQuery>({ status: 'PENDING', page: 1, pageSize: 25 })
-  const names = useResource<RanchName[]>(canReadRanchNames
-    ? `/associations/${encodeURIComponent(associationId)}/ranches/?page_size=100` : undefined)
-  const ranchName = (id: string) =>
-    names.result?.data.find((ranch) => ranch.id === id && ranch.affiliation.association_id === associationId)?.nombre
-  if (requestId) return <SelectedRequest key={requestId} associationId={associationId} requestId={requestId} ranchName={ranchName} />
-  return <RequestInbox associationId={associationId} ranchName={ranchName} query={query} setQuery={setQuery} />
+  if (requestId) return <SelectedRequest key={requestId} associationId={associationId} requestId={requestId} />
+  return <RequestInbox associationId={associationId} query={query} setQuery={setQuery} />
 }
 
-function RequestInbox({ associationId, ranchName, query, setQuery }: {
+function RequestInbox({ associationId, query, setQuery }: {
   associationId: string
-  ranchName: (id: string) => string | undefined
   query: InboxQuery
   setQuery: (query: InboxQuery) => void
 }) {
@@ -60,11 +52,11 @@ function RequestInbox({ associationId, ranchName, query, setQuery }: {
     id: request.id,
     cells: [
       <a key="title" href={requestHref(request.id, associationId)}>{requestKind(request.kind)}</a>,
-      request.ranch_name || ranchName(request.ranch_id) || 'Nombre no disponible',
+      request.ranch_name || 'Nombre no disponible',
       <time key="time" dateTime={request.requested_at}>{requestDate(request.requested_at)}</time>,
       request.requested_by?.nombre || '—',
       statuses.find((item) => item.value === request.status)?.singular ?? '—',
-      <a key="detail" href={requestHref(request.id, associationId)} aria-label={`Ver ${requestKind(request.kind)} de ${request.ranch_name || ranchName(request.ranch_id) || 'rancho sin nombre disponible'}`}>Ver detalle</a>,
+      <a key="detail" href={requestHref(request.id, associationId)} aria-label={`Ver ${requestKind(request.kind)} de ${request.ranch_name || 'rancho sin nombre disponible'}`}>Ver detalle</a>,
     ],
   }))
   return (
@@ -95,11 +87,9 @@ function RequestInbox({ associationId, ranchName, query, setQuery }: {
   )
 }
 
-function SelectedRequest({ associationId, requestId, ranchName }: {
-  associationId: string; requestId: string; ranchName: (id: string) => string | undefined
-}) {
+function SelectedRequest({ associationId, requestId }: { associationId: string; requestId: string }) {
   const [revision, setRevision] = useState(0)
-  const [state, setState] = useState<{ revision: number; request?: AffiliationRequest; error?: string }>()
+  const [state, setState] = useState<{ revision: number; request?: AffiliationRequest; error?: string; saved?: boolean }>()
   const loaded = state?.revision === revision ? state : undefined
 
   useEffect(() => {
@@ -125,6 +115,6 @@ function SelectedRequest({ associationId, requestId, ranchName }: {
     )
   }
   return <ConnectedRequestDetail key={`${loaded.request.id}:${loaded.request.version}`} associationId={associationId}
-    request={loaded.request} ranchName={ranchName(loaded.request.ranch_id)} refresh={retry}
-    onResolved={(request) => setState({ revision, request: { ...request, ranch_name: request.ranch_name ?? loaded.request?.ranch_name } })} />
+    request={loaded.request} refresh={retry} saved={loaded.saved}
+    onResolved={(request) => setState({ revision, saved: true, request: { ...request, ranch_name: request.ranch_name ?? loaded.request?.ranch_name } })} />
 }

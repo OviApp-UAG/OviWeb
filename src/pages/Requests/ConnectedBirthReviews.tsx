@@ -7,9 +7,10 @@ import { ReviewNavigation } from '../Connected/ReviewNavigation'
 import { ReviewResolutionForm } from '../Connected/ReviewResolutionForm'
 import { ReviewEvidenceNotice } from '../Connected/ReviewEvidenceNotice'
 import { Pager, ResourceState } from '../Connected/ResourceState'
+import { useAnimalCatalog } from '../Connected/useAnimalCatalog'
 import type { BirthSubmission } from '../DuplicateReviews/duplicateData'
 import { birthConditionLabel, sexLabel } from '../DuplicateReviews/duplicateData'
-import { ranchDate, requestDate } from './affiliationRequests'
+import { confirmedResolutionReceipt, ranchDate, requestDate } from './affiliationRequests'
 import detailStyles from '../RequestDetail/RequestDetail.module.css'
 
 type BirthReview = { id: string; version: number; ranch_id: string; association_id: string; ranch_name: string;
@@ -39,6 +40,7 @@ function BirthInbox({ associationId, userId }: { associationId: string; userId?:
   const data = useResource<BirthReview[]>(`${base}/birth-reviews/?page=${query.page}&page_size=25`, query.revision)
   const rows = data.result?.data.filter((row) => row.association_id === associationId)
   const selected = rows?.find(({ id }) => id === selectedId)
+  const catalog = useAnimalCatalog(Boolean(selected?.captura.crias.some((item) => item.raza_codigo || item.color_codigo)))
   const refresh = () => setQuery(({ revision }) => ({ page: 1, revision: revision + 1 }))
   useEffect(() => { if (selected) details.current?.focus() }, [selected])
   return <>
@@ -60,16 +62,22 @@ function BirthInbox({ associationId, userId }: { associationId: string; userId?:
         <div><dt>Fecha del parto</dt><dd>{selected.captura.instante_efectivo ? requestDate(selected.captura.instante_efectivo) : ranchDate(selected.captura.fecha_efectiva)}</dd></div>
         <div><dt>Fecha de recepción</dt><dd>{requestDate(selected.created_at)}</dd></div>
       </dl>
+      <ResourceState {...catalog} />
       <RanchTable label="Crías registradas en la captura" columns={['Folio', 'Sexo', 'Condición', 'Raza', 'Color', 'Peso (kg)']}
         rows={selected.captura.crias.map((item) => ({ id: item.client_ref, cells: [item.folio || 'Sin folio', sexLabel[item.sexo] ?? '—', birthConditionLabel[item.condicion_nacimiento] ?? '—',
-          item.raza_codigo ?? '—', item.color_codigo ?? '—', item.peso_nacimiento_kg ?? '—'] }))} />
+          catalog.label('BREED', item.raza_codigo), catalog.label('COLOR', item.color_codigo), item.peso_nacimiento_kg ?? '—'] }))} />
       <h3>Evidencia</h3>
       {selected.captura.evidence_ids.length ? <ul>{selected.captura.evidence_ids.map((id, index) =>
         <li key={id}><ReviewEvidenceNotice position={index + 1} /></li>)}</ul> : <p>Esta captura no tiene archivos adjuntos.</p>}
       {selected.captura.actor_id === userId ? <p>La decisión corresponde a una persona distinta de quien hizo la captura.</p> :
         selected.captura.evidence_ids.length > 0 ? <p>La captura permanece pendiente hasta que se pueda consultar su evidencia.</p> :
         <ReviewResolutionForm path={`${base}/ranches/${encodeURIComponent(selected.ranch_id)}/birth-reviews/${encodeURIComponent(selected.id)}/resolve/`}
-          version={selected.version} decisions={decisions} refresh={refresh} onResolved={() => {
+          version={selected.version} decisions={decisions} refresh={refresh} confirms={({ data, meta }, operationId, decision) =>
+            Boolean(data && typeof data === 'object' && 'id' in data && data.id === selected.id &&
+              'version' in data && typeof data.version === 'number' && data.version > selected.version &&
+              'decision' in data && data.decision === decision && 'status' in data &&
+              data.status === (decision === 'APPROVE' ? 'CONFIRMED' : 'REJECTED') &&
+              confirmedResolutionReceipt(meta, operationId, selected.id, data.version))} onResolved={() => {
             setSelectedId(''); setSaved(true); refresh()
           }} />}
       <button type="button" className={ui.textAction} onClick={() => {

@@ -13,12 +13,12 @@ import detailStyles from '../RequestDetail/RequestDetail.module.css'
 import { birthConditionLabel, sexLabel } from '../DuplicateReviews/duplicateData'
 import { isInternalReference, ranchDate, requestDate, statuses } from './affiliationRequests'
 import type { RequestStatus } from './affiliationRequests'
-import { belongsToCorrectionInbox, correctionKinds, correctionListPath, correctionResolution, reloadCorrection } from './correctionRequests'
-import type { CorrectionQuery, CorrectionRequest } from './correctionRequests'
+import { belongsToCorrectionInbox, birthTimeAuditPath, confirmsCorrection, correctionKinds, correctionListPath, correctionResolution, reloadCorrection, reviewedBirthTime } from './correctionRequests'
+import type { BirthAuditEvent, CorrectionQuery, CorrectionRequest } from './correctionRequests'
 import styles from './RequestsPage.module.css'
 
 function statusLabel(status: RequestStatus) {
-  return statuses.find(({ value }) => value === status)?.singular ?? status
+  return statuses.find(({ value }) => value === status)?.singular ?? '—'
 }
 
 export function ConnectedCorrections({ associationId }: { associationId?: string }) {
@@ -33,7 +33,7 @@ export function ConnectedCorrections({ associationId }: { associationId?: string
   return (
     <main className={ui.page} id="solicitudes-correcciones" tabIndex={-1}>
       <header className={ui.pageHeader}>
-        <div><h1>Solicitudes de corrección</h1><p>Revisa cambios en partos y solicitudes para unificar animales registrados dos veces.</p></div>
+        <div><h1>Solicitudes de corrección</h1><p>Consulta las propuestas de corrección de registros de la asociación.</p></div>
       </header>
       <ReviewNavigation current="corrections" associationId={associationId} />
       {associationId && membership ? (
@@ -50,16 +50,16 @@ function CorrectionInbox({ associationId, canReadRanches, userId }: {
 }) {
   const [query, setQuery] = useState<CorrectionQuery>({ page: 1, status: 'PENDING' })
   const [selected, setSelected] = useState<CorrectionRequest>()
+  const [selectedRanchName, setSelectedRanchName] = useState<string>()
   const [revision, setRevision] = useState(0)
-  const ranches = useResource<RanchData[]>(canReadRanches
-    ? `/associations/${encodeURIComponent(associationId)}/ranches/?page_size=100` : undefined)
+  const [saved, setSaved] = useState(false)
   const resource = useResource<CorrectionRequest[]>(selected ? undefined : correctionListPath(associationId, query), revision)
-  const ranchName = (row: CorrectionRequest) => row.ranch_name || ranches.result?.data.find((ranch) =>
-    ranch.id === row.ranch_id && ranch.affiliation?.association_id === associationId)?.nombre || 'Nombre no disponible'
+  const ranchName = (row: CorrectionRequest) => row.ranch_name || 'Nombre no disponible'
 
-  if (selected) return <CorrectionDetail key={selected.id} initial={selected} associationId={associationId}
+  if (selected) return <CorrectionDetail key={selected.id} initial={selected} associationId={associationId} saved={saved}
     userId={userId} ranchName={ranchName(selected)} back={() => setSelected(undefined)}
     onResolved={() => {
+      setSaved(true)
       setQuery((current) => ({ ...current, page: 1 }))
       setRevision((value) => value + 1)
     }} />
@@ -81,6 +81,11 @@ function CorrectionInbox({ associationId, canReadRanches, userId }: {
           </select>
         </label>
       </div>
+      {canReadRanches && <CorrectionRanchFilter associationId={associationId} value={query.ranchId} selectedName={selectedRanchName}
+        onChange={(ranch) => {
+          setSelectedRanchName(ranch?.nombre)
+          setQuery((current) => ({ ...current, ranchId: ranch?.id, page: 1 }))
+        }} />}
       <ResourceState loading={resource.loading} error={resource.error} retry={() => {
         setQuery({ ...query, page: 1 })
         setRevision((value) => value + 1)
@@ -91,11 +96,11 @@ function CorrectionInbox({ associationId, canReadRanches, userId }: {
             id: row.id,
             cells: [
               correctionKinds[row.kind], ranchName(row),
-              (row.kind === 'BIRTH_CORRECTION' ? row.madre_folio : row.canonical_folio) || 'Folio no disponible',
+              (row.kind === 'BIRTH_CORRECTION' ? row.madre_folio : row.kind === 'ANIMAL_CONSOLIDATION' ? row.canonical_folio : null) || 'Folio no disponible',
               <time key="date" dateTime={row.created_at}>{requestDate(row.created_at)}</time>, statusLabel(row.status),
               <button key="detail" type="button" className={ui.textAction}
                 aria-label={`Ver ${correctionKinds[row.kind]} de ${ranchName(row)}`}
-                onClick={() => setSelected(row)}>Ver detalle</button>,
+                onClick={() => { setSaved(false); setSelected(row) }}>Ver detalle</button>,
             ],
           }))} />
         <Pager pagination={resource.result.meta.pagination} onPage={(page) => setQuery({ ...query, page })} />
@@ -104,8 +109,49 @@ function CorrectionInbox({ associationId, canReadRanches, userId }: {
   )
 }
 
-function CorrectionDetail({ initial, associationId, userId, ranchName, back, onResolved }: {
-  initial: CorrectionRequest; associationId: string; userId?: string; ranchName: string; back: () => void; onResolved: () => void
+function CorrectionRanchFilter({ associationId, value, selectedName, onChange }: {
+  associationId: string; value?: string; selectedName?: string; onChange: (ranch?: RanchData) => void
+}) {
+  const [open, setOpen] = useState(Boolean(value))
+  const [input, setInput] = useState('')
+  const [criteria, setCriteria] = useState({ name: '', page: 1 })
+  const [revision, setRevision] = useState(0)
+  const params = new URLSearchParams({ page: String(criteria.page), page_size: '25' })
+  if (criteria.name) params.set('nombre', criteria.name)
+  const names = useResource<RanchData[]>(open
+    ? `/associations/${encodeURIComponent(associationId)}/ranches/?${params}` : undefined, revision)
+  const options = names.result?.data.filter((ranch) => ranch.affiliation?.association_id === associationId)
+  const nameLength = [...input.trim()].length
+
+  return <details className={`${ui.panel} ${styles.ranchFilterPanel}`} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>{selectedName ? `Rancho: ${selectedName}` : 'Filtrar por rancho'}</summary>
+    <form className={styles.ranchFilter} aria-label="Buscar rancho para filtrar correcciones" onSubmit={(event) => {
+      event.preventDefault()
+      if (nameLength === 1 || nameLength > 120) return
+      setCriteria({ name: input.trim(), page: 1 })
+    }}>
+      <label>Buscar por nombre de rancho
+        <input type="search" value={input} maxLength={120} onChange={(event) => setInput(event.target.value)} />
+      </label>
+      <button type="submit" disabled={nameLength === 1 || nameLength > 120}>Buscar rancho</button>
+    </form>
+    <ResourceState {...names} retry={() => setRevision((current) => current + 1)} />
+    <label className={styles.ranchFilter}>Rancho
+      <select value={value ?? ''} onChange={(event) => onChange(options?.find((ranch) => ranch.id === event.target.value))}>
+        <option value="">Todos los ranchos autorizados</option>
+        {value && !options?.some((item) => item.id === value) &&
+          <option value={value}>{selectedName || 'Rancho seleccionado'}</option>}
+        {options?.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}
+      </select>
+    </label>
+    {options?.length === 0 && <p>No hay ranchos en esta búsqueda.</p>}
+    <Pager pagination={names.result?.meta.pagination} onPage={(page) => setCriteria((current) => ({ ...current, page }))}
+      showResultCount={false} />
+  </details>
+}
+
+function CorrectionDetail({ initial, associationId, userId, ranchName, saved, back, onResolved }: {
+  initial: CorrectionRequest; associationId: string; userId?: string; ranchName: string; saved: boolean; back: () => void; onResolved: () => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [revision, setRevision] = useState(0)
@@ -135,6 +181,7 @@ function CorrectionDetail({ initial, associationId, userId, ranchName, back, onR
         <div><h2 id="correction-detail-title" ref={heading} tabIndex={-1}>{correctionKinds[initial.kind]}</h2><p>{ranchName}</p></div>
         {request && <span className={detailStyles.requestStatus} data-status={statusLabel(request.status)}>{statusLabel(request.status)}</span>}
       </div>
+      {saved && <p role="status">Se registró la resolución de la solicitud.</p>}
       {request ? <CorrectionRecord key={`${request.id}:${request.version}:${revision}`} request={request} userId={userId} associationId={associationId}
         refresh={refresh} onResolved={() => { onResolved(); refresh() }} /> : <>
         <ResourceState loading={!latest} error={latest?.error} retry={refresh} />
@@ -145,7 +192,7 @@ function CorrectionDetail({ initial, associationId, userId, ranchName, back, onR
 }
 
 const changeLabels: Record<string, string> = {
-  fecha_efectiva: 'Fecha del parto', hora_efectiva: 'Hora del parto', gestacion_id: 'Gestación vinculada',
+  fecha_efectiva: 'Fecha efectiva', hora_efectiva: 'Hora efectiva', causa: 'Causa de muerte', gestacion_id: 'Gestación vinculada',
   crias: 'Datos de las crías', anular_crias: 'Crías que se solicita anular', evidence_replace: 'Sustitución de evidencia',
   animal_id: 'Folio', padre: 'Padre', sexo: 'Sexo', raza_codigo: 'Raza', color_codigo: 'Color',
   peso_nacimiento_kg: 'Peso al nacimiento (kg)', condicion_nacimiento: 'Condición al nacimiento',
@@ -187,25 +234,33 @@ function CorrectionRecord({ request, userId, associationId, refresh, onResolved 
 }) {
   const birth = request.kind === 'BIRTH_CORRECTION' ? request : undefined
   const consolidation = request.kind === 'ANIMAL_CONSOLIDATION' ? request : undefined
-  const requesterId = birth?.requested_by?.id ?? consolidation?.requester_id
-  const resolvedAt = birth?.resolved_at ?? consolidation?.resolution?.resolved_at
-  const resolvedBy = birth?.resolved_by?.nombre || consolidation?.resolved_by_name
-  const resolutionReason = birth?.resolution_reason ?? consolidation?.resolution?.motivo
+  const institutional = request.kind !== 'ANIMAL_CONSOLIDATION' ? request : undefined
+  const death = request.kind === 'DEATH_CORRECTION' || request.kind === 'DEATH_ANNULMENT' ? request : undefined
+  const requesterId = institutional?.requested_by?.id ?? consolidation?.requester_id
+  const resolvedAt = institutional?.resolved_at ?? consolidation?.resolution?.resolved_at
+  const resolvedBy = institutional?.resolved_by?.nombre || consolidation?.resolved_by_name
+  const resolutionReason = institutional?.resolution_reason ?? consolidation?.resolution?.motivo
   const resolution = correctionResolution(associationId, request)
-  const changes = birth?.proposed_changes ?? []
-  const hasComparableOriginal = ranchDate(birth?.birth_date) !== '—' &&
-    changes.length > 0 && changes.every(({ field }) => field === 'fecha_efectiva')
-  const canCompare = hasComparableOriginal && !resolution.changed && request.evidence_ids.length === 0
+  const changes = birth?.proposed_changes ?? Object.entries(death?.proposed_changes ?? {}).map(([field, value]) => ({ field, value }))
+  const compareBirthTime = birth && request.status === 'PENDING' && request.evidence_ids.length === 0 &&
+    changes.some(({ field }) => field === 'hora_efectiva')
+  const [auditRevision, setAuditRevision] = useState(0)
+  const audit = useResource<BirthAuditEvent[]>(compareBirthTime ? birthTimeAuditPath(birth) : undefined, auditRevision)
+  const originalTime = birth && audit.result ? reviewedBirthTime(audit.result.data, birth) : undefined
+  const originalDate = birth && ranchDate(birth.birth_date) !== '—' ? ranchDate(birth.birth_date) : undefined
+  const originalValues = new Map([['fecha_efectiva', originalDate], ['hora_efectiva', originalTime]])
+  const hasComparableOriginal = changes.length > 0 && changes.every(({ field }) => originalValues.get(field) !== undefined)
+  const canCompare = hasComparableOriginal && request.evidence_ids.length === 0
 
   return (
     <>
       <dl className={detailStyles.requestOverview}>
-        <div><dt>Solicitante</dt><dd>{birth?.requested_by?.nombre || consolidation?.requested_by_name || 'Nombre no disponible'}</dd></div>
+        <div><dt>Solicitante</dt><dd>{institutional?.requested_by?.nombre || consolidation?.requested_by_name || 'Nombre no disponible'}</dd></div>
         <div><dt>Fecha de solicitud</dt><dd><time dateTime={request.created_at}>{requestDate(request.created_at)}</time></dd></div>
         {birth && <><div><dt>Folio de la madre</dt><dd>{birth.madre_folio || 'Folio no disponible'}</dd></div>
           <div><dt>Fecha del parto</dt><dd>{ranchDate(birth.birth_date)}</dd></div></>}
-        {birth && request.status === 'PENDING' && <div><dt>Atención prevista</dt>
-          <dd><time dateTime={birth.attention_due_at}>{requestDate(birth.attention_due_at)}</time></dd></div>}
+        {institutional && request.status === 'PENDING' && <div><dt>Atención prevista</dt>
+          <dd><time dateTime={institutional.attention_due_at}>{requestDate(institutional.attention_due_at)}</time></dd></div>}
       </dl>
       <div className={detailStyles.requestDetailGrid}>
         <div className={detailStyles.requestDetailColumn}>
@@ -218,8 +273,8 @@ function CorrectionRecord({ request, userId, associationId, refresh, onResolved 
             </dl> : <dl className={detailStyles.requestContext}>{changes.map(({ field, value }) =>
               <div key={field}><dt>{changeLabels[field] ?? field.replaceAll('_', ' ')}</dt>
                 <dd>
-                  {field === 'fecha_efectiva' && birth?.birth_date && <p>En el registro: {ranchDate(birth.birth_date)}</p>}
-                  {field === 'fecha_efectiva' && birth?.birth_date && <>Propuesta: </>}
+                  {originalValues.get(field) && <p>En el registro: {originalValues.get(field)}</p>}
+                  {originalValues.get(field) && <>Propuesta: </>}
                   <ChangeValue value={value} field={field} childFolios={birth?.child_folios} />
                 </dd></div>)}</dl>}
             {birth?.previous_request_id && <p>Esta propuesta actualiza una solicitud anterior.</p>}
@@ -240,14 +295,16 @@ function CorrectionRecord({ request, userId, associationId, refresh, onResolved 
         </div>
         {request.status === 'PENDING' && <section className={`${ui.panel} ${detailStyles.requestCard}`}>
           <h2>Resolver solicitud</h2>
-          {birth?.attention_overdue && <p>El plazo de primera atención venció.</p>}
+          {institutional?.attention_overdue && <p>El plazo de primera atención venció.</p>}
           {birth?.escalation_due && <p>La solicitud requiere atención del administrador.</p>}
-          {birth?.reminder_due && !birth.escalation_due && <p>La solicitud tiene un recordatorio de atención pendiente.</p>}
-          {resolution.changed && <p>El parto cambió desde la solicitud. Para aprobar una corrección se requiere revisar una propuesta sobre la versión vigente.</p>}
-          {!canCompare && <p>La solicitud permanece pendiente hasta que se pueda comparar el registro y consultar la evidencia disponible en el ámbito institucional.</p>}
+          {institutional?.reminder_due && !birth?.escalation_due && <p>La solicitud tiene un recordatorio de atención pendiente.</p>}
+          {resolution.changed && <p>El registro cambió desde la solicitud. Para aprobar se requiere revisar una propuesta sobre la versión vigente.</p>}
+          <ResourceState {...audit} retry={() => setAuditRevision((value) => value + 1)} />
+          {!canCompare && !audit.loading && <p>La solicitud permanece pendiente hasta que se pueda comparar el registro y consultar la evidencia disponible en el ámbito institucional.</p>}
           {userId === requesterId ? <p>La decisión corresponde a un revisor distinto del solicitante.</p> :
             canCompare && <ReviewResolutionForm embedded path={resolution.path} version={request.version} resourceVersion={resolution.resourceVersion}
-              decisions={resolution.decisions} refresh={refresh} onResolved={onResolved} />}
+              decisions={resolution.decisions} confirms={(result, operationId, decision) => confirmsCorrection(result, request, operationId, decision)}
+              refresh={refresh} onResolved={onResolved} />}
         </section>}
       </div>
     </>

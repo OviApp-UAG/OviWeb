@@ -6,8 +6,8 @@ import { useSession } from '../../api/useSession'
 import ui from '../../components/ui/ui.module.css'
 import { archiveHref } from '../InstitutionalArchive/archive'
 import styles from '../RequestDetail/RequestDetail.module.css'
-import { requestDate, requestDecision, requestKind, statuses } from './affiliationRequests'
-import type { AffiliationRequest, Decision } from './affiliationRequests'
+import { confirmedAffiliationResolution, requestDate, requestDecision, requestKind, statuses } from './affiliationRequests'
+import type { AffiliationRequest, AffiliationResolution, Decision } from './affiliationRequests'
 import inboxStyles from './RequestsPage.module.css'
 
 const sectionLabels: Readonly<Record<string, string>> = {
@@ -15,12 +15,12 @@ const sectionLabels: Readonly<Record<string, string>> = {
   FILIATION: 'Filiación', PROCEDURES: 'Trámites', HEALTH: 'Sanidad', FINANCE: 'Finanzas',
 }
 
-export function ConnectedRequestDetail({ associationId, request, ranchName, refresh, onResolved }: {
+export function ConnectedRequestDetail({ associationId, request, refresh, onResolved, saved }: {
   associationId: string
   request: AffiliationRequest
-  ranchName?: string
   refresh: () => void
   onResolved: (request: AffiliationRequest) => void
+  saved?: boolean
 }) {
   const session = useSession()
   const interestedParty = session.user && (request.requested_by?.id === session.user.id ||
@@ -36,6 +36,8 @@ export function ConnectedRequestDetail({ associationId, request, ranchName, refr
       membership.scope_type === 'ASSOCIATION' && membership.scope_id === associationId &&
       Array.isArray(membership.permissions) && membership.permissions.includes('affiliation.read_frozen_archive'))
   const sections = request.proposed_changes.find((change) => change.field === 'shared_sections')?.value
+  const sectionNames = Array.isArray(sections) ? sections.flatMap((item) =>
+    typeof item === 'string' && Object.hasOwn(sectionLabels, item) ? [sectionLabels[item]] : []) : []
   const terms = request.proposed_changes.find((change) => change.field === 'terms_version')?.value
 
   return (
@@ -47,10 +49,11 @@ export function ConnectedRequestDetail({ associationId, request, ranchName, refr
       <header className={styles.requestPageHeading}>
         <div>
           <h1>{requestKind(request.kind)}</h1>
-          <p className={styles.requestPageSubject}>{request.ranch_name || ranchName || 'Rancho sin nombre disponible'}</p>
+          <p className={styles.requestPageSubject}>{request.ranch_name || 'Rancho sin nombre disponible'}</p>
         </div>
         <span className={styles.requestStatus} data-status={status} role="status">{status}</span>
       </header>
+      {saved && <p role="status">Se registró la resolución de la solicitud.</p>}
       <dl className={styles.requestOverview}>
         <div><dt>Fecha de solicitud</dt><dd><time dateTime={request.requested_at}>{requestDate(request.requested_at)}</time></dd></div>
         <div><dt>Solicitante</dt><dd>{request.requested_by?.nombre || '—'}</dd></div>
@@ -60,10 +63,11 @@ export function ConnectedRequestDetail({ associationId, request, ranchName, refr
           <section className={`${ui.panel} ${styles.requestCard}`}>
             <h2>Cambio solicitado</h2>
             <p>{request.kind === 'WITHDRAWAL' ? 'Terminar la afiliación del rancho con la asociación.' : 'Afiliar el rancho a la asociación.'}</p>
-            {request.kind === 'WITHDRAWAL' && request.status === 'PENDING' && <p>La baja se hace efectiva al confirmarse o al cumplirse cinco días hábiles desde su recepción. La fecha límite exacta aún no está disponible.</p>}
-            {Array.isArray(sections) && sections.length > 0 && (
-              <p>Secciones solicitadas: {sections.filter((item): item is string => typeof item === 'string').map((item) => sectionLabels[item] ?? item).join(', ')}.</p>
-            )}
+            {request.kind === 'WITHDRAWAL' && request.status === 'PENDING' && <>
+              <p>La baja se hace efectiva al confirmarse o al concluir el plazo de cinco días hábiles. La fecha límite exacta no está disponible.</p>
+              <p>Al hacerse efectiva la baja, los trámites pendientes se cierran o se remiten al rancho según corresponda.</p>
+            </>}
+            {sectionNames.length > 0 && <p>Secciones solicitadas: {sectionNames.join(', ')}.</p>}
             {typeof terms === 'string' && request.kind === 'AFFILIATION' && <p>Versión de las condiciones registradas al solicitar la afiliación: {terms}</p>}
             {request.motivo && <p>Motivo: {request.motivo}</p>}
           </section>
@@ -99,26 +103,26 @@ function ResolveForm({ request, associationId, refresh, onResolved }: {
   const [error, setError] = useState('')
   const inFlight = useRef(false)
   const attempt = useRef<ReturnType<typeof requestDecision> | undefined>(undefined)
+  const reasonLength = [...reason.trim()].length
+  const ready = Boolean(decision) && reasonLength >= 10 && reasonLength <= 1000
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (inFlight.current || mustRefresh || !decision || reason.trim().length < 10) return
+    if (inFlight.current || mustRefresh || !decision || !ready) return
     inFlight.current = true
     setBusy(true)
     setError('')
     try {
       const { path, body } = attempt.current ??= requestDecision(associationId, request, decision, reason, crypto.randomUUID())
-      const { data } = await apiSession.request<{ request: AffiliationRequest }>(path, { method: 'POST', body })
-      const resolved = data?.request
-      if (resolved?.id !== request.id || resolved.association_id !== associationId || resolved.status === 'PENDING') {
-        throw new ApiError(502, 'No se pudo comprobar la resolución. Vuelve a consultar antes de continuar.')
-      }
+      const result = await apiSession.request<AffiliationResolution>(path, { method: 'POST', body })
+      const resolved = confirmedAffiliationResolution(result, request, decision, body.operation_id)
+      if (!resolved) throw new ApiError(502, 'No se pudo comprobar la resolución.')
       onResolved(resolved)
     } catch (cause) {
       const uncertain = cause instanceof ApiError && (cause.status === 0 || cause.status >= 500)
       if (!uncertain) attempt.current = undefined
       setRetrying(uncertain)
-      setMustRefresh(cause instanceof ApiError && cause.status === 409)
+      setMustRefresh(cause instanceof ApiError && [403, 404, 409].includes(cause.status))
       setError(cause instanceof Error ? cause.message : 'No se pudo resolver la solicitud.')
     } finally {
       inFlight.current = false
@@ -135,15 +139,16 @@ function ResolveForm({ request, associationId, refresh, onResolved }: {
             <option value="">Selecciona una decisión</option><option value="APPROVE">Aprobar</option><option value="REJECT">Rechazar</option>
           </select>
         </label>}
-        <label>Motivo de la resolución
-          <textarea value={reason} minLength={10} maxLength={1000} required rows={4}
+        <label>Motivo de la resolución (de 10 a 1000 caracteres)
+          <textarea value={reason} required rows={4}
             disabled={busy || retrying || mustRefresh} onChange={(event) => setReason(event.target.value)} />
         </label>
         {error && <p role="alert">{error}</p>}
         {mustRefresh ? <button type="button" onClick={refresh}>Actualizar solicitud</button> :
-          <button type="submit" disabled={busy || !decision || reason.trim().length < 10}>
+          <button type="submit" disabled={busy || !ready}>
             {busy ? 'Guardando…' : retrying ? 'Reintentar la misma resolución' : withdrawal ? 'Confirmar baja' : 'Guardar resolución'}
           </button>}
+        {retrying && !busy && <button type="button" onClick={refresh}>Volver a consultar</button>}
       </form>
     </section>
   )

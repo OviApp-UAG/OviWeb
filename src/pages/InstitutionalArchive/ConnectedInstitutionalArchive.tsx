@@ -98,7 +98,7 @@ function ArchiveBrowser({ associationId, initialArchiveId, canListWithdrawals }:
         {inputError && <p id="archive-reference-error" role="alert">{inputError}</p>}
       </form>
     </details>}
-    <ResourceState loading={resource.loading} error={resource.error || (archive && !verified ? 'El expediente recibido no corresponde a la afiliación solicitada.' : undefined)}
+    <ResourceState loading={resource.loading} error={resource.error || (resource.result && !verified ? 'El expediente recibido no corresponde a la afiliación solicitada.' : undefined)}
       retry={() => setRevision((current) => current + 1)} />
     {verified && <ArchiveReadout key={`${verified.id}:${revision}`} archive={verified} />}
     {reference && <p><a href="#ranchos-afiliados/archivo">Volver al archivo institucional</a></p>}
@@ -109,15 +109,16 @@ function ArchivedWithdrawals({ associationId }: { associationId: string }) {
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
   const cases = useAffiliationCases(associationId, 'WITHDRAWAL', page, 'APPROVED', revision)
+  const hasOtherPages = cases.pagination?.has_previous || cases.pagination?.has_next
   return <>
     <h2>Bajas aprobadas</h2>
     <ResourceState loading={cases.loading} error={cases.error} retry={() => { setPage(1); setRevision((current) => current + 1) }} />
     {cases.rows && <>
-      <RanchTable label="Expedientes de bajas aprobadas" columns={['Rancho', 'Fecha de baja', 'Acción']}
+      {!cases.rows.length && hasOtherPages ? <p>No hay bajas aprobadas en esta página.</p> :
+        <RanchTable label="Expedientes de bajas aprobadas" columns={['Rancho', 'Fecha de baja', 'Acción']}
         rows={cases.rows.map((item) => ({ id: item.id, cells: [item.ranch_name || 'Nombre no disponible',
           item.resolved_at ? <time key="date" dateTime={item.resolved_at}>{requestDate(item.resolved_at)}</time> : '—',
-          <a key="archive" href={archiveHref(associationId, item.resource_id)}>Ver expediente</a>] }))} />
-      {!cases.rows.length && (cases.pagination?.has_previous || cases.pagination?.has_next) && <p>Consulta otras páginas para buscar bajas aprobadas.</p>}
+          <a key="archive" href={archiveHref(associationId, item.resource_id)}>Ver expediente</a>] }))} />}
       <AffiliationPages pagination={cases.pagination} onPage={setPage} />
     </>}
   </>

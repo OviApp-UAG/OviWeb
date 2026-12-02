@@ -95,9 +95,16 @@ export function duplicateResolutionPath(associationId: string, ranchId: string, 
 
 export function duplicateResolutionMessage(result: unknown, review: DuplicateReview) {
   if (typeof result === 'object' && result && 'id' in result && result.id === review.id &&
-    'ranch_id' in result && result.ranch_id === review.ranch_id && 'status' in result) {
-    if (result.status === 'LINKED_DUPLICATE') return 'La captura se enlazó como duplicada.'
-    if (result.status === 'ADMITTED_DISTINCT') return 'La captura se reconoció como un parto distinto.'
+    'ranch_id' in result && result.ranch_id === review.ranch_id && 'status' in result &&
+    'version' in result && typeof result.version === 'number' && result.version > review.version &&
+    'resolucion' in result && result.resolucion && typeof result.resolucion === 'object' && 'decision' in result.resolucion) {
+    if (result.status === 'LINKED_DUPLICATE' && result.resolucion.decision === 'LINK_DUPLICATE') return 'La captura se enlazó como duplicada.'
+    if (result.status === 'ADMITTED_DISTINCT' && result.resolucion.decision === 'ADMIT_DISTINCT') return 'La captura se reconoció como un parto distinto.'
   }
-  return 'Actualizamos la bandeja para comprobar la resolución.'
+}
+
+export function confirmsDuplicateResolution(result: unknown, review: DuplicateReview, decision: string) {
+  return Boolean(duplicateResolutionMessage(result, review) && typeof result === 'object' && result &&
+    'resolucion' in result && result.resolucion && typeof result.resolucion === 'object' &&
+    'decision' in result.resolucion && result.resolucion.decision === decision)
 }

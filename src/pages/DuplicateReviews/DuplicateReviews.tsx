@@ -7,7 +7,8 @@ import { Pager, ResourceState } from '../Connected/ResourceState'
 import { ReviewEvidenceNotice } from '../Connected/ReviewEvidenceNotice'
 import { ReviewNavigation } from '../Connected/ReviewNavigation'
 import { ReviewResolutionForm } from '../Connected/ReviewResolutionForm'
-import { birthConditionLabel, birthDifferences, duplicateDecisions, duplicateResolutionMessage, duplicateResolutionPath, duplicateReviewsPath, duplicateStatuses, sexLabel } from './duplicateData'
+import { useAnimalCatalog } from '../Connected/useAnimalCatalog'
+import { birthConditionLabel, birthDifferences, confirmsDuplicateResolution, duplicateDecisions, duplicateResolutionMessage, duplicateResolutionPath, duplicateReviewsPath, duplicateStatuses, sexLabel } from './duplicateData'
 import type { BirthSubmission, DuplicateReview, DuplicateStatus } from './duplicateData'
 import { ranchDate, requestDate } from '../Requests/affiliationRequests'
 import styles from './DuplicateReviews.module.css'
@@ -41,7 +42,7 @@ function AssociationDuplicateReviews({ associationId }: { associationId: string 
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
   const [selectedId, setSelectedId] = useState<string>()
-  const [resolutionMessage, setResolutionMessage] = useState('')
+  const [resolutionMessage, setResolutionMessage] = useState<string>()
   const details = useRef<HTMLElement>(null)
   const reviews = useResource<DuplicateReview[]>(duplicateReviewsPath(associationId, page, status), revision)
   const rows = reviews.result?.data.filter((item) => item.association_id === associationId)
@@ -110,6 +111,8 @@ function DuplicateComparison({ review, associationId, refresh, onResolved, close
   const ownCapture = review.captura.actor_id === user?.id
   const hasUnavailableEvidence = review.primer_envio.evidence_ids.length > 0 || review.captura.evidence_ids.length > 0
   const differences = birthDifferences(review.primer_envio, review.captura)
+  const catalog = useAnimalCatalog([review.primer_envio, review.captura].some(({ crias }) =>
+    crias.some((child) => child.raza_codigo || child.color_codigo)))
   return <>
     <div className={styles.reviewHeading}>
       <h2 id="duplicate-review-heading">Comparación de partos</h2>
@@ -122,10 +125,12 @@ function DuplicateComparison({ review, associationId, refresh, onResolved, close
       {differences.length ? <ul>{differences.map((difference) => <li key={difference}>{difference}</li>)}</ul>
         : <p>No se encontraron diferencias en la fecha, la hora ni en los datos de las crías.</p>}
     </div>
+    <ResourceState {...catalog} />
     <div className={styles.comparison}>
       <Submission title={review.primer_envio.tipo === 'BIRTH' ? 'Primer parto registrado' : 'Primera captura'} submission={review.primer_envio}
-        receivedAt={review.primer_envio.created_at} />
-      <Submission title="Captura en revisión" submission={review.captura} receivedAt={review.captura.receipt.received_at} />
+        receivedAt={review.primer_envio.created_at} catalogLabel={catalog.label} />
+      <Submission title="Captura en revisión" submission={review.captura} receivedAt={review.captura.receipt.received_at}
+        catalogLabel={catalog.label} />
     </div>
     {review.resolucion && (
       <div className={styles.resolution}>
@@ -141,15 +146,17 @@ function DuplicateComparison({ review, associationId, refresh, onResolved, close
       hasUnavailableEvidence ? <p>La revisión permanece pendiente hasta que se pueda consultar la evidencia de ambas capturas.</p> : <>
       {review.captura.revision_institucional && <p>Si los partos son distintos, la captura aún requerirá la revisión institucional.</p>}
       <ReviewResolutionForm path={duplicateResolutionPath(associationId, review.ranch_id, review.id)} version={review.version} firstResourceVersion={review.primer_envio.version}
-        decisions={duplicateDecisions} onResolved={onResolved} refresh={refresh} />
+        decisions={duplicateDecisions} confirms={({ data }, _operationId, decision) => confirmsDuplicateResolution(data, review, decision)}
+        onResolved={onResolved} refresh={refresh} />
     </>)}
   </>
 }
 
-function Submission({ title, submission, receivedAt }: {
+function Submission({ title, submission, receivedAt, catalogLabel }: {
   title: string
   submission: BirthSubmission
   receivedAt: string
+  catalogLabel: ReturnType<typeof useAnimalCatalog>['label']
 }) {
   return (
     <section className={styles.submission}>
@@ -164,7 +171,7 @@ function Submission({ title, submission, receivedAt }: {
       <RanchTable label={`Crías de ${title.toLowerCase()}`} columns={['Folio', 'Sexo', 'Condición al nacer', 'Raza', 'Color', 'Peso al nacer (kg)']}
         rows={submission.crias.map((child) => ({ id: child.client_ref, cells: [
           child.folio || 'Sin folio', sexLabel[child.sexo] ?? '—', birthConditionLabel[child.condicion_nacimiento] ?? '—',
-          child.raza_codigo || '—', child.color_codigo || '—', child.peso_nacimiento_kg ?? '—',
+          catalogLabel('BREED', child.raza_codigo), catalogLabel('COLOR', child.color_codigo), child.peso_nacimiento_kg ?? '—',
         ] }))} />
       <h4>Evidencia</h4>
       {submission.evidence_ids.length ? <ul className={styles.evidence}>
