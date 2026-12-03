@@ -182,7 +182,7 @@ function CorrectionDetail({ initial, associationId, userId, ranchName, saved, ba
         {request && <span className={detailStyles.requestStatus} data-status={statusLabel(request.status)}>{statusLabel(request.status)}</span>}
       </div>
       {saved && <p role="status">Se registró la resolución de la solicitud.</p>}
-      {request ? <CorrectionRecord key={`${request.id}:${request.version}:${revision}`} request={request} userId={userId} associationId={associationId}
+      {request ? <CorrectionRecord key={`${request.id}:${request.version}:${revision}`} request={request} userId={userId} associationId={associationId} ranchName={ranchName}
         refresh={refresh} onResolved={() => { onResolved(); refresh() }} /> : <>
         <ResourceState loading={!latest} error={latest?.error} retry={refresh} />
         {latest && !latest.error && <p role="status">La solicitud ya no está disponible en esta asociación.</p>}
@@ -229,8 +229,8 @@ function ChangeValue({ value, field, childFolios }: { value: unknown; field: str
   return value
 }
 
-function CorrectionRecord({ request, userId, associationId, refresh, onResolved }: {
-  request: CorrectionRequest; userId?: string; associationId: string; refresh: () => void; onResolved: () => void
+function CorrectionRecord({ request, userId, associationId, ranchName, refresh, onResolved }: {
+  request: CorrectionRequest; userId?: string; associationId: string; ranchName: string; refresh: () => void; onResolved: () => void
 }) {
   const birth = request.kind === 'BIRTH_CORRECTION' ? request : undefined
   const consolidation = request.kind === 'ANIMAL_CONSOLIDATION' ? request : undefined
@@ -257,56 +257,84 @@ function CorrectionRecord({ request, userId, associationId, refresh, onResolved 
       <dl className={detailStyles.requestOverview}>
         <div><dt>Solicitante</dt><dd>{institutional?.requested_by?.nombre || consolidation?.requested_by_name || 'Nombre no disponible'}</dd></div>
         <div><dt>Fecha de solicitud</dt><dd><time dateTime={request.created_at}>{requestDate(request.created_at)}</time></dd></div>
-        {birth && <><div><dt>Folio de la madre</dt><dd>{birth.madre_folio || 'Folio no disponible'}</dd></div>
-          <div><dt>Fecha del parto</dt><dd>{ranchDate(birth.birth_date)}</dd></div></>}
+        <div><dt>Rancho</dt><dd>{ranchName}</dd></div>
         {institutional && request.status === 'PENDING' && <div><dt>Atención prevista</dt>
           <dd><time dateTime={institutional.attention_due_at}>{requestDate(institutional.attention_due_at)}</time></dd></div>}
       </dl>
       <div className={detailStyles.requestDetailGrid}>
         <div className={detailStyles.requestDetailColumn}>
           <section className={`${ui.panel} ${detailStyles.requestCard}`}>
-            <h2>Cambios propuestos</h2>
-            <p>{request.motivo}</p>
+            <h2>Cambio solicitado</h2>
             {consolidation ? <dl className={detailStyles.requestContext}>
-              <div><dt>Folio que se conserva</dt><dd>{consolidation.canonical_folio || 'Folio no disponible'}</dd></div>
-              <div><dt>Folio del registro duplicado</dt><dd>{consolidation.duplicate_folio || 'Folio no disponible'}</dd></div>
-            </dl> : <dl className={detailStyles.requestContext}>{changes.map(({ field, value }) =>
-              <div key={field}><dt>{changeLabels[field] ?? field.replaceAll('_', ' ')}</dt>
-                <dd>
-                  {originalValues.get(field) && <p>En el registro: {originalValues.get(field)}</p>}
-                  {originalValues.get(field) && <>Propuesta: </>}
-                  <ChangeValue value={value} field={field} childFolios={birth?.child_folios} />
-                </dd></div>)}</dl>}
+              <dt>Folio que se conserva</dt><dd>{consolidation.canonical_folio || 'Folio no disponible'}</dd>
+              <dt>Folio del registro duplicado</dt><dd>{consolidation.duplicate_folio || 'Folio no disponible'}</dd>
+            </dl> : changes.length > 0 ? (
+              <div className={detailStyles.requestComparisonScroll} role="region" aria-label="Comparación del cambio solicitado" tabIndex={0}>
+                <table className={detailStyles.requestDiff}>
+                  <thead><tr><th scope="col">Campo</th><th scope="col">Registro original</th><th scope="col">Propuesta</th></tr></thead>
+                  <tbody>{changes.map(({ field, value }) => (
+                    <tr key={field}>
+                      <th scope="row">{changeLabels[field] ?? field.replaceAll('_', ' ')}</th>
+                      <td>{originalValues.get(field) ? <span>{originalValues.get(field)}</span> : 'No disponible'}</td>
+                      <td><div className={detailStyles.requestProposedValue}>
+                        <ChangeValue value={value} field={field} childFolios={birth?.child_folios} />
+                      </div></td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            ) : <p>{request.kind === 'DEATH_ANNULMENT' ? 'Anular el registro de muerte.' : 'Esta solicitud no incluye cambios por campo.'}</p>}
             {birth?.previous_request_id && <p>Esta propuesta actualiza una solicitud anterior.</p>}
           </section>
+          {request.motivo && <section className={`${ui.panel} ${detailStyles.requestCard}`}>
+            <h2>Motivo de la corrección</h2>
+            <p>{request.motivo}</p>
+          </section>}
           <section className={`${ui.panel} ${detailStyles.requestCard}`}>
-            <h2>Evidencia</h2>
+            <h2>Evidencia adjunta</h2>
             {request.evidence_ids.length > 0 && <ul>{request.evidence_ids.map((id, index) =>
               <li key={id}><ReviewEvidenceNotice position={index + 1} /></li>)}</ul>}
             {request.sin_evidencia_motivo && <p>{request.sin_evidencia_motivo}</p>}
             {!request.evidence_ids.length && !request.sin_evidencia_motivo && <p>Esta solicitud no tiene archivos adjuntos.</p>}
           </section>
-          {request.status !== 'PENDING' && <section className={`${ui.panel} ${detailStyles.requestCard}`}>
-            <h2>Resolución</h2>
-            {resolvedAt && <p><time dateTime={resolvedAt}>{requestDate(resolvedAt)}</time></p>}
-            {resolvedBy && <p>Registrada por {resolvedBy}.</p>}
-            {resolutionReason && <p>{resolutionReason}</p>}
-          </section>}
         </div>
-        {request.status === 'PENDING' && <section className={`${ui.panel} ${detailStyles.requestCard}`}>
-          <h2>Resolver solicitud</h2>
-          {institutional?.attention_overdue && <p>El plazo de primera atención venció.</p>}
-          {birth?.escalation_due && <p>La solicitud requiere atención del administrador.</p>}
-          {institutional?.reminder_due && !birth?.escalation_due && <p>La solicitud tiene un recordatorio de atención pendiente.</p>}
-          {resolution.changed && <p>El registro cambió desde la solicitud. Para aprobar se requiere revisar una propuesta sobre la versión vigente.</p>}
-          <ResourceState {...audit} retry={() => setAuditRevision((value) => value + 1)} />
-          {!canCompare && !audit.loading && <p>La solicitud permanece pendiente hasta que se pueda comparar el registro y consultar la evidencia disponible en el ámbito institucional.</p>}
-          {userId === requesterId ? <p>La decisión corresponde a un revisor distinto del solicitante.</p> :
-            canCompare && <ReviewResolutionForm embedded path={resolution.path} version={request.version} resourceVersion={resolution.resourceVersion}
-              decisions={resolution.decisions} confirms={(result, operationId, decision) => confirmsCorrection(result, request, operationId, decision)}
-              refresh={refresh} onResolved={onResolved} />}
-        </section>}
+        <div className={detailStyles.requestDetailColumn}>
+          <section className={`${ui.panel} ${detailStyles.requestCard}`}>
+            <h2>Contexto del registro</h2>
+            <dl className={detailStyles.requestContext}>
+              <dt>Rancho</dt><dd>{ranchName}</dd>
+              {birth && <><dt>Folio de la madre</dt><dd>{birth.madre_folio || 'Folio no disponible'}</dd>
+                <dt>Fecha del parto</dt><dd>{ranchDate(birth.birth_date)}</dd></>}
+              <dt>Versión del registro</dt><dd>{request.resource_version}</dd>
+            </dl>
+          </section>
+          <section className={`${ui.panel} ${detailStyles.requestCard}`}>
+            <h2>Historial de la solicitud</h2>
+            <ol className={detailStyles.requestTimeline}>
+              <li><time dateTime={request.created_at}>{requestDate(request.created_at)}</time><p>Solicitud recibida.</p></li>
+              {request.status !== 'PENDING' && <li>
+                {resolvedAt && <time dateTime={resolvedAt}>{requestDate(resolvedAt)}</time>}
+                <p>{statusLabel(request.status)}{resolvedBy ? ` por ${resolvedBy}` : ''}.</p>
+                {resolutionReason && <p className={detailStyles.requestMuted}>{resolutionReason}</p>}
+              </li>}
+              {request.status === 'PENDING' && institutional?.attention_overdue &&
+                <li className={detailStyles.requestTimelineOverdue}>El plazo de primera atención venció.</li>}
+            </ol>
+          </section>
+        </div>
       </div>
+      {request.status === 'PENDING' && <section className={`${ui.panel} ${detailStyles.requestCard} ${detailStyles.connectedResolution}`}>
+        <h2>Resolver solicitud</h2>
+        {birth?.escalation_due && <p>La solicitud requiere atención del administrador.</p>}
+        {institutional?.reminder_due && !birth?.escalation_due && <p>La solicitud tiene un recordatorio de atención pendiente.</p>}
+        {resolution.changed && <p>El registro cambió desde la solicitud. Para aprobar se requiere revisar una propuesta sobre la versión vigente.</p>}
+        <ResourceState {...audit} retry={() => setAuditRevision((value) => value + 1)} />
+        {!canCompare && !audit.loading && <p>La solicitud permanece pendiente hasta que se pueda comparar el registro y consultar la evidencia disponible en el ámbito institucional.</p>}
+        {userId === requesterId ? <p>La decisión corresponde a un revisor distinto del solicitante.</p> :
+          canCompare && <ReviewResolutionForm embedded path={resolution.path} version={request.version} resourceVersion={resolution.resourceVersion}
+            decisions={resolution.decisions} confirms={(result, operationId, decision) => confirmsCorrection(result, request, operationId, decision)}
+            refresh={refresh} onResolved={onResolved} />}
+      </section>}
     </>
   )
 }

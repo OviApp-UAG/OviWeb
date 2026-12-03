@@ -1,25 +1,15 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { useResource } from '../../api/useResource'
 import { useSession } from '../../api/useSession'
 import type { RanchData } from '../../api/types'
-import { RanchTable } from '../../components/RanchTable/RanchTable'
+import { InstitutionalMovementCard } from '../../components/InstitutionalMovementCard/InstitutionalMovementCard'
 import ui from '../../components/ui/ui.module.css'
 import { Pager, ResourceState } from '../Connected/ResourceState'
 import { ranchDate, requestDate } from '../Requests/affiliationRequests'
-import styles from '../Connected/Connected.module.css'
+import { auditEventTitle, auditResources, type AuditEvent } from './auditEvent'
+import styles from './InstitutionalHistory.module.css'
 
-export type AuditEvent = {
-  id: string; action: string; resource_type: string; actor_name?: string; actor_type: string;
-  fecha_registro: string; fecha_efectiva: string | null; motivo: string; before_version: number | null; after_version: number | null;
-  changes: { field: string; before?: unknown; after?: unknown }[]
-}
-
-const actions: Record<string, string> = { CREATE: 'Alta', UPDATE: 'Actualización', CORRECT: 'Corrección', RESOLVE: 'Resolución', CANCEL: 'Cancelación', ANNUL: 'Anulación' }
-const resources: Record<string, string> = { ANIMAL: 'Animal', ANIMALFACT: 'Movimientos del animal', FOLIOESTANCIA: 'Folio',
-  MEDICION: 'Medición', PARTO: 'Parto', CRIAPARTO: 'Cría', GESTACION: 'Gestación', REPRODUCTIVEASSESSMENT: 'Evaluación reproductiva',
-  ESTANCIAANIMAL: 'Estancia', EVENTOREPRODUCTIVO: 'Evento reproductivo', PARENTAGE: 'Parentesco', HEALTHAPPLICATION: 'Tratamiento',
-  WITHDRAWALALERT: 'Alerta de retiro', FINANCIALPERIOD: 'Periodo financiero', FINANCIALENTRY: 'Ingreso o gasto', FINANCIALPAYMENT: 'Pago',
-  INGREDIENTVERSION: 'Ingrediente', NUTRITIONPROFILEVERSION: 'Perfil nutricional', FORMULAEVALUATION: 'Evaluación de fórmula', FORMULAVERSION: 'Fórmula' }
 const fieldNames: Record<string, string> = { fecha_efectiva: 'Fecha efectiva', estado_registro: 'Estado del registro',
   raza_codigo: 'Raza', color_codigo: 'Color', fecha_nacimiento: 'Nacimiento', fraccion: 'Fracción', via: 'Vía' }
 const internalField = /(?:^id$|_ids?$|UUID)/i
@@ -35,22 +25,31 @@ function display(value: unknown): string {
   return String(value).replace(idPattern, 'referencia interna')
 }
 
-export function AuditTable({ events }: { events: AuditEvent[] }) {
-  return <RanchTable label="Movimientos registrados" columns={['Acción', 'Registro', 'Responsable', 'Cambios']}
-    rows={events.map((event) => ({ id: event.id, cells: [
-      <span key="action">{actions[event.action] ?? 'Movimiento'} · {resources[event.resource_type.toUpperCase()] ?? 'Registro'}</span>,
-      <time key="recorded" dateTime={event.fecha_registro}>{requestDate(event.fecha_registro)}</time>,
-      event.actor_name || (event.actor_type === 'SYSTEM' ? 'Automático' : 'Nombre no disponible'),
-      <details key="change"><summary>Ver detalle</summary>
-        {event.fecha_efectiva && <p>Fecha efectiva <time dateTime={event.fecha_efectiva}>{event.fecha_efectiva.length === 10 ?
-          ranchDate(event.fecha_efectiva) : requestDate(event.fecha_efectiva)}</time></p>}
-        {event.motivo && <p>{display(event.motivo)}</p>}
-        {(event.before_version !== null || event.after_version !== null) &&
-          <p>Versión {event.before_version ?? '—'} → {event.after_version ?? '—'}</p>}
-        {event.changes.some(({ field }) => !internalField.test(field)) ? <ul>{event.changes.filter(({ field }) => !internalField.test(field)).map(({ field, before, after }, index) =>
-          <li key={`${field}:${index}`}>{fieldLabel(field)} · {display(before)} → {display(after)}</li>)}</ul> : <p>Sin cambios de ficha para mostrar.</p>}
-      </details>,
-    ] }))} />
+function AuditCards({ events, ranch }: { events: AuditEvent[]; ranch?: { id: string; name: string } }) {
+  return <ol className={`${styles.list} ${styles.entries}`}>
+    {events.map((event) => {
+      const date = event.fecha_efectiva
+      const effective = date && (date.length === 10 ? ranchDate(date) : requestDate(date))
+      const changes = event.changes.filter(({ field }) => !internalField.test(field)).map(({ field, before, after }) => ({
+        field: fieldLabel(field), before: display(before), after: display(after),
+      }))
+      const version = event.before_version !== null || event.after_version !== null
+        ? `Versión ${event.before_version ?? '—'} → ${event.after_version ?? '—'}` : ''
+      const description = [effective && `Fecha efectiva: ${effective}`, version, !changes.length && 'Sin cambios de ficha para mostrar.']
+        .filter(Boolean).join(' · ')
+      return <li key={event.id}><InstitutionalMovementCard movement={{
+        id: event.id,
+        occurredAt: event.fecha_registro,
+        action: auditEventTitle(event),
+        actor: { name: event.actor_name || (event.actor_type === 'SYSTEM' ? 'Automático' : 'Nombre no disponible') },
+        ranches: ranch ? [ranch] : [],
+        reference: 'Registro compartido',
+        description,
+        reason: event.motivo ? display(event.motivo) : undefined,
+        changes,
+      }} /></li>
+    })}
+  </ol>
 }
 
 export function ConnectedInstitutionalHistory({ associationId }: { associationId?: string }) {
@@ -59,7 +58,7 @@ export function ConnectedInstitutionalHistory({ associationId }: { associationId
   const hasDirectory = session.user?.memberships.some((item) => item.scope_type === 'ASSOCIATION' && item.scope_id === associationId &&
     Array.isArray(item.permissions) && item.permissions.includes('affiliation.read_shared'))
   return <main id="historial" className={ui.page} tabIndex={-1}>
-    <header className={ui.pageHeader}><div><h1>Historial institucional</h1><p>Movimientos compartidos por los ranchos de la asociación activa.</p></div></header>
+    <header className={`${ui.pageHeader} ${styles.pageHeader}`}><div><h1>Historial institucional</h1><p>Registro de acciones y movimientos realizados en la asociación.</p></div></header>
     {associationId && hasDirectory ? <HistoryRanches associationId={associationId} /> : <p>Se requiere acceso al directorio institucional para seleccionar un rancho.</p>}
   </main>
 }
@@ -71,49 +70,69 @@ function HistoryRanches({ associationId }: { associationId: string }) {
   const base = `/associations/${encodeURIComponent(associationId)}`
   const ranches = useResource<RanchData[]>(`${base}/ranches/?page=${ranchPage}&page_size=25`, revision)
   const allowed = ranches.result?.data.filter((item) => item.affiliation?.association_id === associationId)
-  const selected = allowed?.find(({ id }) => id === ranchId)
+  const selected = allowed?.find(({ id }) => id === ranchId) ?? allowed?.[0]
+  const picker = allowed?.length ? <label>Rancho
+    <select value={selected?.id ?? ''} onChange={(event) => setRanchId(event.target.value)}>
+      {allowed.map((ranch) => <option value={ranch.id} key={ranch.id}>{ranch.nombre}</option>)}
+    </select></label> : null
   return <>
     <ResourceState {...ranches} retry={() => setRevision((value) => value + 1)} />
-    {allowed && <><div className={styles.fields}><label>Rancho
-      <select value={ranchId} onChange={(event) => setRanchId(event.target.value)}>
-        <option value="">Selecciona un rancho</option>
-        {allowed.map((ranch) => <option value={ranch.id} key={ranch.id}>{ranch.nombre}</option>)}
-      </select></label></div>
-      <Pager pagination={ranches.result?.meta.pagination} onPage={(page) => { setRanchId(''); setRanchPage(page) }} />
-      {!allowed.length && <p>No hay ranchos compartidos disponibles.</p>}
-    </>}
+    {ranches.result?.meta.pagination && ranches.result.meta.pagination.total_pages > 1 &&
+      <Pager pagination={ranches.result.meta.pagination} onPage={(page) => { setRanchId(''); setRanchPage(page) }} />}
+    {allowed?.length === 0 && <p className={styles.empty}>No hay ranchos compartidos disponibles.</p>}
     {selected && <section aria-label={`Historial de ${selected.nombre}`}>
-      <RanchAudit key={selected.id} path={`${base}/ranches/${encodeURIComponent(selected.id)}/audit-events/`} filterByResource />
+      <RanchAudit key={selected.id} path={`${base}/ranches/${encodeURIComponent(selected.id)}/audit-events/`} filterByResource
+        ranch={{ id: selected.id, name: selected.nombre }} picker={picker} />
     </section>}
   </>
 }
 
-export function RanchAudit({ path, filterByResource = false }: { path: string; filterByResource?: boolean }) {
+const emptyQuery = { from: '', to: '', recordType: '', page: 1 }
+
+export function RanchAudit({ path, filterByResource = false, ranch, picker }: {
+  path: string; filterByResource?: boolean; ranch?: { id: string; name: string }; picker?: ReactNode
+}) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [recordType, setRecordType] = useState('')
-  const [query, setQuery] = useState({ from: '', to: '', recordType: '', page: 1 })
+  const [query, setQuery] = useState(emptyQuery)
   const [revision, setRevision] = useState(0)
-  const params = new URLSearchParams({ page: String(query.page), page_size: '25' })
+  const params = new URLSearchParams({ page: String(query.page), page_size: '4' })
   if (query.from) params.set('fecha_desde', query.from)
   if (query.to) params.set('fecha_hasta', query.to)
   if (filterByResource && query.recordType) params.set('resource_type', query.recordType)
   const events = useResource<AuditEvent[]>(`${path}?${params}`, revision)
+  const total = events.result?.meta.pagination?.total_items
   return <>
-    <form className={styles.fields} onSubmit={(event) => { event.preventDefault(); setQuery({ from, to, recordType, page: 1 }) }}>
-      <label>Fecha inicial<input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} /></label>
-      <label>Fecha final<input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} /></label>
-      {filterByResource && <label>Tipo de registro
-        <select value={recordType} onChange={(event) => setRecordType(event.target.value)}>
-          <option value="">Todos los registros</option>
-          {Object.entries(resources).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-        </select>
-      </label>}
-      <button>Consultar historial</button>
+    <form className={styles.filterPanel} onSubmit={(event) => { event.preventDefault(); setQuery({ from, to, recordType, page: 1 }) }}>
+      <div className={styles.heading}><div><h2>Filtros de consulta</h2><p>Consulta los movimientos autorizados del rancho seleccionado.</p></div>
+        <button type="button" className={styles.reset} disabled={!from && !to && !recordType && !query.from && !query.to && !query.recordType}
+          onClick={() => { setFrom(''); setTo(''); setRecordType(''); setQuery(emptyQuery) }}>Limpiar filtros</button>
+      </div>
+      <div className={styles.filters}>
+        {picker}
+        <label>Fecha inicial<input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} /></label>
+        <label>Fecha final<input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} /></label>
+        {filterByResource && <label>Tipo de registro
+          <select value={recordType} onChange={(event) => setRecordType(event.target.value)}>
+            <option value="">Todos los registros</option>
+            {Object.entries(auditResources).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+          </select>
+        </label>}
+      </div>
+      <button className={styles.queryButton} type="submit">Consultar historial</button>
     </form>
-    <ResourceState {...events} retry={() => { setQuery({ ...query, page: 1 }); setRevision((value) => value + 1) }} />
-    {events.result && <><AuditTable events={events.result.data} />
-      <Pager pagination={events.result.meta.pagination} onPage={(page) => setQuery({ ...query, page })} />
-    </>}
+    <section className={styles.results} aria-labelledby="connected-history-results">
+      <div className={styles.heading}><div><h2 id="connected-history-results">Movimientos registrados</h2>
+        <p>Consulta cronológica de las acciones disponibles.</p></div>
+        {total !== undefined && <span className={styles.resultCount}>{total} {total === 1 ? 'movimiento' : 'movimientos'}</span>}
+      </div>
+      <ResourceState {...events} retry={() => { setQuery({ ...query, page: 1 }); setRevision((value) => value + 1) }} />
+      {events.result && <>
+        {events.result.data.length ? <AuditCards events={events.result.data} ranch={ranch} /> :
+          <p className={styles.empty}>No hay movimientos para los filtros seleccionados.</p>}
+        <Pager pagination={events.result.meta.pagination} onPage={(page) => setQuery({ ...query, page })} />
+      </>}
+    </section>
   </>
 }

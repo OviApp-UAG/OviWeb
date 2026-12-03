@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiSession } from '../../api/browserSession'
 import { useResource } from '../../api/useResource'
 import { useSession } from '../../api/useSession'
@@ -66,7 +66,7 @@ export function ConnectedTeam({ associationId, showInvitations }: { associationI
   const membership = session.user?.memberships.find((item) => item.scope_type === 'ASSOCIATION' && item.scope_id === associationId &&
     item.profile === 'ASSOCIATION_ADMIN' && Array.isArray(item.permissions))
   return <main className={ui.page} id="equipo" tabIndex={-1}>
-    <header className={ui.pageHeader}><div><h1>Equipo de la asociación</h1><p>Consulta quién tiene acceso y qué ranchos tiene a cargo.</p></div></header>
+    <header className={`${ui.pageHeader} ${styles.header}`}><div><h1>Equipo y asignaciones</h1><p>Consulta quién tiene acceso y qué ranchos tiene a cargo.</p></div></header>
     {membership?.permissions.includes('vinculo.read') && membership.permissions.includes('vinculo.manage_institutional_members') && <nav className={styles.tabs} aria-label="Secciones de equipo">
       <a href="#equipo" aria-current={!showInvitations ? 'page' : undefined}>Integrantes</a>
       <a href="#equipo/invitaciones" aria-current={showInvitations ? 'page' : undefined}>Invitaciones</a>
@@ -86,6 +86,7 @@ function AssociationTeam({ associationId, showInvitations, membership, userId, u
   const [revision, setRevision] = useState(0)
   const [edit, setEdit] = useState<Edit>()
   const [message, setMessage] = useState('')
+  const inviteButton = useRef<HTMLButtonElement>(null)
   const canRead = membership.permissions.includes('vinculo.read')
   const canManage = membership.permissions.includes('vinculo.manage_institutional_members')
   const canReadTab = showInvitations ? canManage : canRead
@@ -96,18 +97,23 @@ function AssociationTeam({ associationId, showInvitations, membership, userId, u
   const invitations = useResource<Invitation[]>(showInvitations && canReadTab ? `${path}/member-invitations/?page=${page}` : undefined, revision)
   const members = useResource<Member[]>(!showInvitations && canReadTab ? `${path}/members/?${memberParams}` : undefined, revision)
   const showMemberActions = canManage && members.result?.data.some((item) => item.user_id !== userId && item.status === 'ACTIVE')
-  const refresh = () => {
+  const inviting = edit?.type === 'invite'
+  const closeEditor = () => {
+    if (inviting) inviteButton.current?.focus()
     setEdit(undefined)
+  }
+  const refresh = () => {
+    closeEditor()
     setPage(1)
     setRevision((value) => value + 1)
   }
 
-  return <section className={styles.section} aria-label={showInvitations ? 'Invitaciones' : 'Integrantes'}>
-    {canManage && <button className={styles.invite} type="button" aria-haspopup="dialog"
-      onClick={() => { setMessage(''); setEdit({ type: 'invite' }) }}>Invitar integrante</button>}
+  return <div className={`${styles.teamLayout}${inviting ? ` ${styles.inviting}` : ''}`}>
+    <section className={`${ui.panel} ${styles.directory}`} aria-labelledby="team-directory-heading">
+    <div className={styles.directoryHeader}><h2 id="team-directory-heading">{showInvitations ? 'Invitaciones enviadas' : 'Integrantes de la asociación'}</h2>
     {message && <p className={styles.feedback} role="status">{message}</p>}
     {!canReadTab && <p>Tu cuenta no tiene permiso para consultar esta sección.</p>}
-    {!showInvitations && canReadTab && <div className={styles.sectionHeader} role="group" aria-label="Filtros de integrantes">
+    {!showInvitations && canReadTab && <div className={styles.directoryFilters} role="group" aria-label="Filtros de integrantes">
       <label>Perfil<select value={memberProfile} onChange={(event) => { setMemberProfile(event.target.value); setPage(1) }}>
         <option value="">Todos los perfiles</option>
         {Object.entries(profiles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -119,22 +125,19 @@ function AssociationTeam({ associationId, showInvitations, membership, userId, u
       </select></label>
     </div>}
     <ResourceState {...(showInvitations ? invitations : members)} retry={refresh} />
-    {invitations.result && <>
-      <RanchTable label="Invitaciones enviadas por tu cuenta" columns={['Destinatario', 'Acceso', 'Ranchos', 'Vence', 'Estado', 'Acciones']}
+    </div>
+    {invitations.result && <RanchTable label="Invitaciones enviadas por tu cuenta" columns={['Destinatario', 'Perfil institucional', 'Ranchos asignados', 'Vence', 'Estado', 'Acciones']}
         rows={invitations.result.data.filter((item) => item.association_id === associationId).map((item) => ({ id: item.id, cells: [
           invitationRecipient(item.phone_hint), <div key="profile">{profileName(item.profile)}{grants(item.permissions)}</div>,
           assignedRanches(item), formatDate(item.expires_at), statusBadge(item.status),
           <div key="actions" className={styles.actions}>
-            {['PENDING', 'EXPIRED'].includes(item.status) && <button type="button" className={ui.textAction} aria-haspopup="dialog"
+            {['PENDING', 'EXPIRED'].includes(item.status) && <button type="button" className={ui.textAction} aria-haspopup="dialog" disabled={inviting}
               onClick={() => setEdit({ type: 'resend', target: item })}>Reenviar</button>}
-            {item.status === 'PENDING' && <button type="button" className={ui.textAction} aria-haspopup="dialog"
+            {item.status === 'PENDING' && <button type="button" className={ui.textAction} aria-haspopup="dialog" disabled={inviting}
               onClick={() => setEdit({ type: 'cancel', target: item })}>Cancelar</button>}
           </div>,
-        ] }))} />
-      <Pager pagination={invitations.result.meta.pagination} onPage={setPage} />
-    </>}
-    {members.result && <>
-      <RanchTable label="Integrantes del equipo" columns={['Integrante', 'Acceso', 'Ranchos', 'Estado', ...(showMemberActions ? ['Acciones'] : [])]}
+        ] }))} />}
+    {members.result && <RanchTable label="Integrantes del equipo" columns={['Nombre', 'Perfil institucional', 'Ranchos asignados', 'Estado del vínculo', ...(showMemberActions ? ['Acciones'] : [])]}
         rows={members.result.data.map((item) => ({ id: item.id, cells: [
           <span key="person" className={styles.person}><strong>{memberName(item.user_id === userId ? userName || item.nombre : item.nombre, item.status === 'REVOKED')}</strong>
             {item.user_id === userId && <small>Tu cuenta</small>}
@@ -142,16 +145,23 @@ function AssociationTeam({ associationId, showInvitations, membership, userId, u
           <div key="profile">{profileName(item.profile)}{grants(item.permissions)}</div>,
           assignedRanches(item), statusBadge(memberStatus(item)),
           ...(showMemberActions ? [item.user_id !== userId && item.status === 'ACTIVE' ? <div key="actions" className={styles.actions}>
-            {canAssign(item) && <button type="button" className={ui.textAction} aria-haspopup="dialog"
+            {canAssign(item) && <button type="button" className={ui.textAction} aria-haspopup="dialog" disabled={inviting}
               onClick={() => setEdit({ type: 'assign', target: item })}>Asignar ranchos</button>}
-            <button type="button" className={ui.textAction} aria-haspopup="dialog" onClick={() => setEdit({ type: 'revoke', target: item })}>Revocar</button>
+            <button type="button" className={ui.textAction} aria-haspopup="dialog" disabled={inviting} onClick={() => setEdit({ type: 'revoke', target: item })}>Revocar</button>
           </div> : '—'] : []),
-        ] }))} />
-      <Pager pagination={members.result.meta.pagination} onPage={setPage} />
-    </>}
-    {edit && canManage && <TeamEdit edit={edit} associationId={associationId} permissions={membership.permissions}
-      close={() => setEdit(undefined)} refresh={refresh} saved={() => { setMessage(messages[edit.type]); refresh() }} />}
-  </section>
+        ] }))} />}
+    <div className={styles.directoryFooter}>
+      {canManage && <button ref={inviteButton} className={styles.invite} type="button" aria-expanded={inviting} aria-disabled={inviting}
+        aria-controls={inviting ? 'team-invitation' : undefined} onClick={() => {
+          if (!inviting) { setMessage(''); setEdit({ type: 'invite' }) }
+        }}>Invitar integrante</button>}
+      <Pager pagination={(showInvitations ? invitations : members).result?.meta.pagination} onPage={setPage} />
+    </div>
+    </section>
+    {edit && canManage && <TeamEdit key={'target' in edit ? `${edit.type}:${edit.target.id}` : edit.type}
+      edit={edit} associationId={associationId} permissions={membership.permissions}
+      close={closeEditor} refresh={refresh} saved={() => { setMessage(messages[edit.type]); refresh() }} />}
+  </div>
 }
 
 type Candidate = { id: string; label: string; pending?: boolean }
@@ -241,14 +251,15 @@ function TeamEdit({ edit, associationId, permissions, close, saved, refresh }: {
       body: edit.type === 'cancel' ? { ...body, motivo } : body }
   }
 
-  return <TeamOperation title={titles[edit.type]} action={titles[edit.type]} makeCommand={makeCommand} close={close} saved={saved} refresh={refresh}>
+  return <TeamOperation title={titles[edit.type]} action={edit.type === 'invite' ? 'Guardar invitación' : titles[edit.type]}
+    inline={edit.type === 'invite'} makeCommand={makeCommand} close={close} saved={saved} refresh={refresh}>
     {person && <p><strong>{person}</strong>{'target' in edit && <> · {profileName(edit.target.profile)}</>}</p>}
     {edit.type === 'invite' && <>
-      <label>Teléfono con clave internacional<input required type="tel" autoComplete="tel" placeholder="+52…"
-        value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
       <label>Perfil<select value={profile} onChange={(event) => { setProfile(event.target.value as Profile); setRanches([]) }}>
         {Object.entries(profiles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
+      <label>Teléfono con clave internacional<input required type="tel" autoComplete="tel" placeholder="+52…"
+        value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
       <p>La invitación aparecerá en OviApp cuando la persona verifique ese teléfono en su cuenta.</p>
       <ResourceState {...catalog} retry={() => setProfileRevision((value) => value + 1)} />
       {limits && <details><summary>Permisos que podrían concederse</summary>

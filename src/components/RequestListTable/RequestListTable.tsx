@@ -30,23 +30,25 @@ function getAttentionStatus(request: PendingRequest): keyof typeof attentionLabe
 
 type TableRequest = PendingRequest & Pick<AssociationRequest, 'resolution'>
 
-function RequestRow({ request, onReview, linked }: { request: TableRequest; onReview?: (id: string) => void; linked: boolean }) {
+function RequestRow({ request, onReview, linked, showAttention }: {
+  request: TableRequest; onReview?: (id: string) => void; linked: boolean; showAttention: boolean
+}) {
   const attention = getAttentionStatus(request)
   const action = request.resolution ? 'Ver detalle' : 'Revisar'
-  const reviewLabel = `${action}: ${request.title}, ${request.reference}`
-  const href = linked ? requestHref(request.id) : request.href
+  const reviewLabel = [`${action}: ${request.title}`, request.reference].filter(Boolean).join(', ')
+  const href = request.href ?? (linked ? requestHref(request.id) : undefined)
   const date = linked ? fullDateFormat : dateFormat
 
   return (
     <tr>
-      <th scope="row">{linked ? <a href={href}>{request.title}</a> : request.title}<small>{request.reference}</small></th>
+      <th scope="row">{linked && href ? <a href={href}>{request.title}</a> : request.title}{request.reference && <small>{request.reference}</small>}</th>
       <td>{request.ranch.name}</td>
       <td>{request.type.name}</td>
       <td className={styles.date}><time dateTime={request.receivedAt}>{date.format(new Date(request.receivedAt))}</time></td>
-      <td>{request.responsible?.name ?? 'Sin asignar'}</td>
+      {showAttention && <><td>{request.responsible?.name ?? 'Sin asignar'}</td>
       <td>
         {request.resolution ? 'Cerrada' : <span className={`${styles.attentionBadge} ${styles[attentionClass[attention]]}`}>{attentionLabels[attention]}</span>}
-      </td>
+      </td></>}
       <td className={styles.action}>
         {onReview ? (
           <button className={ui.textAction} type="button" aria-label={reviewLabel} onClick={() => onReview(request.id)}>{action}</button>
@@ -56,10 +58,11 @@ function RequestRow({ request, onReview, linked }: { request: TableRequest; onRe
   )
 }
 
-export function RequestListTable({ requests, onReview, linked = false, emptyTitle, emptyHint }: {
+export function RequestListTable({ requests, onReview, linked = false, showAttention = true, emptyTitle, emptyHint }: {
   requests: readonly TableRequest[]
   onReview?: (id: string) => void
   linked?: boolean
+  showAttention?: boolean
   emptyTitle: string
   emptyHint: string
 }) {
@@ -72,15 +75,14 @@ export function RequestListTable({ requests, onReview, linked = false, emptyTitl
             <th scope="col">Rancho</th>
             <th scope="col">Tipo</th>
             <th scope="col" className={styles.date}>Recibida</th>
-            <th scope="col">Responsable</th>
-            <th scope="col">Estado</th>
+            {showAttention && <><th scope="col">Responsable</th><th scope="col">Estado</th></>}
             <th scope="col" className={styles.action}>Acción</th>
           </tr>
         </thead>
         <tbody>
-          {requests.map((request) => <RequestRow key={request.id} request={request} onReview={onReview} linked={linked} />)}
+          {requests.map((request) => <RequestRow key={request.id} request={request} onReview={onReview} linked={linked} showAttention={showAttention} />)}
           {requests.length === 0 && (
-            <tr><td className={styles.empty} colSpan={7}>
+            <tr><td className={styles.empty} colSpan={showAttention ? 7 : 5}>
               <div><strong>{emptyTitle}</strong><span>{emptyHint}</span></div>
             </td></tr>
           )}

@@ -11,7 +11,8 @@
   margin-block: .9rem 1.5rem;
 }
 
-.requestPageHeading h1 {
+.requestPageHeading h1,
+.requestPageHeading h2 {
   margin: 0;
   font-size: clamp(1.65rem, 2.3vw, 2rem);
   letter-spacing: -.025em;
@@ -101,6 +102,35 @@
   margin-top: .75rem;
 }
 
+.requestNotice,
+.requestSections {
+  margin-top: .9rem;
+}
+
+.requestNotice {
+  display: grid;
+  gap: .4rem;
+  padding: .75rem;
+  border-radius: 4px;
+  background: #fff6df;
+  color: #735414;
+}
+
+.requestNotice h3,
+.requestSections h3 {
+  margin: 0;
+  font-size: .875rem;
+}
+
+.requestSections ul {
+  margin: .4rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.connectedResolution {
+  margin-top: 1rem;
+}
+
 .requestComparisonScroll {
   overflow-x: auto;
 }
@@ -131,10 +161,16 @@
   color: #735414;
 }
 
-.requestDiff tbody td:last-child span {
+.requestDiff tbody td:last-child span,
+.requestProposedValue {
   background: #e6ece3;
   color: var(--green);
   font-weight: 650;
+}
+
+.requestProposedValue {
+  padding: .4rem .55rem;
+  border-radius: 3px;
 }
 
 .requestMuted {

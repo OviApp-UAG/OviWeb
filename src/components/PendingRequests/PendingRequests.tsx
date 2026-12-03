@@ -21,7 +21,12 @@ function availableValue(value: string, options: readonly (readonly [string, stri
   return options.some(([id]) => id === value) ? value : ''
 }
 
-export function PendingRequests({ data, onReview }: { data?: SummaryData; onReview?: (id: string) => void }) {
+export function PendingRequests({ data, onReview, showAssignment = true, preview = false }: {
+  data?: Pick<SummaryData, 'pendingRequests' | 'currentUserId'>
+  onReview?: (id: string) => void
+  showAssignment?: boolean
+  preview?: boolean
+}) {
   const [assignment, setAssignment] = useState<Assignment>('all')
   const [type, setType] = useState('')
   const [ranch, setRanch] = useState('')
@@ -56,16 +61,16 @@ export function PendingRequests({ data, onReview }: { data?: SummaryData; onRevi
   const filters = [
     { label: 'Tipo', value: activeType, update: setType, options: types },
     { label: 'Rancho', value: activeRanch, update: setRanch, options: ranches },
-    { label: 'Responsable', value: activeResponsible, update: setResponsible, options: assignees },
+    ...(showAssignment ? [{ label: 'Responsable', value: activeResponsible, update: setResponsible, options: assignees }] : []),
     { label: 'Antigüedad', value: order, update: setOrder, options: [['oldest', 'Más antiguas'], ['newest', 'Más recientes']] },
   ]
-  const emptyHint = requests.length ? 'Cambia los filtros para ver otras solicitudes.' : 'Este periodo no tiene solicitudes pendientes.'
+  const emptyHint = requests.length ? 'Cambia los filtros para ver otras solicitudes.' : 'No hay solicitudes pendientes para mostrar.'
 
   return (
     <section className={ui.panel} id="solicitudes" tabIndex={-1} aria-labelledby="requests-title">
       <header className={styles.header}>
         <h2 id="requests-title">Solicitudes por atender</h2>
-        <p>Estado del trámite: Pendiente{data && ` · ${numberFormat.format(requests.length)} ${requests.length === 1 ? 'solicitud' : 'solicitudes'}`}</p>
+        <p>{preview ? 'Vista previa de las bandejas de revisión' : 'Estado del trámite: Pendiente'}{data && ` · ${numberFormat.format(requests.length)} ${requests.length === 1 ? 'solicitud' : 'solicitudes'}`}</p>
         <div className={styles.filters} role="group" aria-label="Filtros de solicitudes">
           {filters.map(({ label, value, update, options }) => (
             <select
@@ -83,7 +88,7 @@ export function PendingRequests({ data, onReview }: { data?: SummaryData; onRevi
             </select>
           ))}
         </div>
-        <div className={ui.tabs} role="group" aria-label="Asignación">
+        {showAssignment && <div className={ui.tabs} role="group" aria-label="Asignación">
           {assignments.map(({ value, label }) => (
             <button
               key={value}
@@ -99,11 +104,11 @@ export function PendingRequests({ data, onReview }: { data?: SummaryData; onRevi
               {label}{value === 'all' && data && ` (${numberFormat.format(requests.length)})`}
             </button>
           ))}
-        </div>
+        </div>}
       </header>
 
       <RequestListTable
-        requests={visibleRequests} onReview={onReview}
+        requests={visibleRequests} onReview={onReview} showAttention={showAssignment}
         emptyTitle={data ? 'No hay solicitudes por mostrar' : 'Solicitudes no disponibles'}
         emptyHint={data ? emptyHint : 'Aquí aparecerán las solicitudes pendientes de la asociación.'}
       />

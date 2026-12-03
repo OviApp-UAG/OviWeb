@@ -39,17 +39,16 @@ export function ConnectedRequestDetail({ associationId, request, refresh, onReso
   const sectionNames = Array.isArray(sections) ? sections.flatMap((item) =>
     typeof item === 'string' && Object.hasOwn(sectionLabels, item) ? [sectionLabels[item]] : []) : []
   const terms = request.proposed_changes.find((change) => change.field === 'terms_version')?.value
+  const withdrawal = request.kind === 'WITHDRAWAL'
+  const ranch = request.ranch_name || 'Rancho sin nombre disponible'
 
   return (
     <main className={ui.page} id="solicitud-detalle" tabIndex={-1}>
-      <a className={styles.requestBack} href="#solicitudes">Volver a Solicitudes</a>
-      {' · '}<a className={styles.requestBack} href={request.kind === 'WITHDRAWAL' ? '#afiliaciones/bajas' : '#afiliaciones'}>
-        {request.kind === 'WITHDRAWAL' ? 'Ver bandeja de bajas' : 'Ver bandeja de incorporaciones'}
-      </a>
+      <a className={styles.requestBack} href="#solicitudes">‹ Volver a Solicitudes</a>
       <header className={styles.requestPageHeading}>
         <div>
           <h1>{requestKind(request.kind)}</h1>
-          <p className={styles.requestPageSubject}>{request.ranch_name || 'Rancho sin nombre disponible'}</p>
+          <p>{ranch}</p>
         </div>
         <span className={styles.requestStatus} data-status={status} role="status">{status}</span>
       </header>
@@ -57,33 +56,54 @@ export function ConnectedRequestDetail({ associationId, request, refresh, onReso
       <dl className={styles.requestOverview}>
         <div><dt>Fecha de solicitud</dt><dd><time dateTime={request.requested_at}>{requestDate(request.requested_at)}</time></dd></div>
         <div><dt>Solicitante</dt><dd>{request.requested_by?.nombre || '—'}</dd></div>
+        <div><dt>Rancho</dt><dd>{ranch}</dd></div>
+        <div><dt>Afiliaciones</dt><dd><a href={withdrawal ? '#afiliaciones/bajas' : '#afiliaciones'}>
+          {withdrawal ? 'Ver bandeja de bajas' : 'Ver bandeja de incorporaciones'}
+        </a></dd></div>
       </dl>
       <div className={styles.requestDetailGrid}>
         <div className={styles.requestDetailColumn}>
           <section className={`${ui.panel} ${styles.requestCard}`}>
-            <h2>Cambio solicitado</h2>
-            <p>{request.kind === 'WITHDRAWAL' ? 'Terminar la afiliación del rancho con la asociación.' : 'Afiliar el rancho a la asociación.'}</p>
-            {request.kind === 'WITHDRAWAL' && request.status === 'PENDING' && <>
+            <h2>Datos de la solicitud</h2>
+            <p>{withdrawal ? 'Terminar la afiliación del rancho con la asociación.' : 'Afiliar el rancho a la asociación.'}</p>
+            {withdrawal && request.status === 'PENDING' && <div className={styles.requestNotice}>
+              <h3>Plazo de salida</h3>
               <p>La baja se hace efectiva al confirmarse o al concluir el plazo de cinco días hábiles. La fecha límite exacta no está disponible.</p>
               <p>Al hacerse efectiva la baja, los trámites pendientes se cierran o se remiten al rancho según corresponda.</p>
-            </>}
-            {sectionNames.length > 0 && <p>Secciones solicitadas: {sectionNames.join(', ')}.</p>}
-            {typeof terms === 'string' && request.kind === 'AFFILIATION' && <p>Versión de las condiciones registradas al solicitar la afiliación: {terms}</p>}
+            </div>}
+            {sectionNames.length > 0 && <div className={styles.requestSections}>
+              <h3>Información solicitada</h3>
+              <ul>{sectionNames.map((name) => <li key={name}>{name}</li>)}</ul>
+            </div>}
+            {typeof terms === 'string' && !withdrawal && <p>Versión de las condiciones registradas al solicitar la afiliación: {terms}</p>}
             {request.motivo && <p>Motivo: {request.motivo}</p>}
           </section>
-          {request.status !== 'PENDING' && (
+          {canViewArchive && (
             <section className={`${ui.panel} ${styles.requestCard}`}>
-              <h2>Resolución</h2>
-              {request.resolved_at && <p><time dateTime={request.resolved_at}>{requestDate(request.resolved_at)}</time></p>}
-              {request.resolved_by?.nombre && <p>Resolución registrada por {request.resolved_by.nombre}.</p>}
-              {request.resolution_reason && <p>{request.resolution_reason}</p>}
-              {canViewArchive && <a href={archiveHref(associationId, request.resource_id)}>Consultar expediente histórico</a>}
+              <h2>Expediente de afiliación</h2>
+              <p><a href={archiveHref(associationId, request.resource_id)}>Consultar expediente histórico</a></p>
             </section>
           )}
         </div>
-        {request.status === 'PENDING' && interestedParty && <p>La resolución corresponde a un integrante autorizado que no sea solicitante ni dueño del rancho.</p>}
-        {canResolve && <ResolveForm request={request} associationId={associationId} refresh={refresh} onResolved={onResolved} />}
+        <div className={styles.requestDetailColumn}>
+          <section className={`${ui.panel} ${styles.requestCard}`}>
+            <h2>Historial de atención</h2>
+            <ol className={styles.requestTimeline}>
+              <li>
+                <time dateTime={request.requested_at}>{requestDate(request.requested_at)}</time>
+                <p>Solicitud recibida{request.requested_by?.nombre ? ` de ${request.requested_by.nombre}` : ''}.</p>
+              </li>
+              {request.status !== 'PENDING' && <li>
+                {request.resolved_at && <time dateTime={request.resolved_at}>{requestDate(request.resolved_at)}</time>}
+                <p>{status}{request.resolved_by?.nombre ? ` por ${request.resolved_by.nombre}` : ''}.</p>
+                {request.resolution_reason && <p className={styles.requestMuted}>{request.resolution_reason}</p>}
+              </li>}
+            </ol>
+          </section>
+        </div>
       </div>
+      {request.status === 'PENDING' && interestedParty && <p className={styles.requestDecision}>La resolución corresponde a un integrante autorizado que no sea solicitante ni dueño del rancho.</p>}
+      {canResolve && <ResolveForm request={request} associationId={associationId} refresh={refresh} onResolved={onResolved} />}
     </main>
   )
 }
@@ -131,7 +151,7 @@ function ResolveForm({ request, associationId, refresh, onResolved }: {
   }
 
   return (
-    <section className={`${ui.panel} ${styles.requestCard}`}>
+    <section className={`${ui.panel} ${styles.requestCard} ${styles.connectedResolution}`}>
       <h2>{withdrawal ? 'Confirmar baja' : 'Resolver solicitud'}</h2>
       <form className={inboxStyles.resolutionForm} onSubmit={submit}>
         {!withdrawal && <label>Decisión

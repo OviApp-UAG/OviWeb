@@ -26,6 +26,27 @@
   font-size: .8125rem;
 }
 
+.connectedFilters label {
+  display: grid;
+  min-width: 0;
+  gap: .3rem;
+  color: var(--muted);
+  font-size: .75rem;
+}
+
+.connectedFilters input {
+  min-height: 2.125rem;
+}
+
+.connectedRequestTable {
+  min-width: 42rem;
+}
+
+.connectedRequestTable tbody td:nth-child(3),
+.connectedRequestTable tbody td:last-child {
+  white-space: nowrap;
+}
+
 .requestActiveFilters {
   display: flex;
   flex-wrap: wrap;
@@ -128,6 +149,12 @@
   opacity: .55;
 }
 
+.resolutionForm button[type="submit"]:not(:disabled) {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--surface);
+}
+
 @container (max-width: 42rem) {
   .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -140,6 +167,10 @@
 }
 
 @media (max-width: 46rem) {
+  .connectedFilters input {
+    min-height: 2.75rem;
+  }
+
   .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

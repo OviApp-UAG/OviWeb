@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useResource } from '../../api/useResource'
 import { useSession } from '../../api/useSession'
+import recordStyles from '../../components/RanchRecord/RanchRecord.module.css'
 import { RanchTable } from '../../components/RanchTable/RanchTable'
 import ui from '../../components/ui/ui.module.css'
 import { requestHref } from '../../features/association/requests'
@@ -41,7 +42,7 @@ export function ConnectedAffiliatedRanches({ associationId, canReadRanches, canR
       <header className={ui.pageHeader}>
         <div>
           <h1>Ranchos afiliados</h1>
-          <p>Consulta los ranchos y la información que comparten con la asociación activa.</p>
+          <p>Consulta los ranchos vinculados a la asociación y su información compartida.</p>
         </div>
       </header>
       <nav className={ui.sectionNav} aria-label="Expedientes institucionales">
@@ -64,21 +65,25 @@ function SharedRanches({ associationId, canReadRequests, canReadArchive }: {
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
   const [searchError, setSearchError] = useState('')
-  const [selectedId, setSelectedId] = useState<string>()
+  const [selectedId, setSelectedId] = useState<string | null>()
   const record = useRef<HTMLElement>(null)
+  const focusSelection = useRef(false)
   const params = new URLSearchParams({ page: String(page), page_size: '25' })
   if (filters.name) params.set('nombre', filters.name)
   if (filters.status) params.set('affiliation_status', filters.status)
   const resource = useResource<SharedRanch[]>(`/associations/${encodeURIComponent(associationId)}/ranches/?${params}`, revision)
   const ranches = resource.result?.data.filter((ranch) => ranch.affiliation?.association_id === associationId) ?? []
-  const selected = ranches.find(({ id }) => id === selectedId)
+  const count = resource.result?.meta.pagination?.total_items ?? ranches.length
+  const selected = selectedId === null ? undefined : ranches.find(({ id }) => id === selectedId) ?? ranches[0]
 
   useEffect(() => {
-    if (selected) record.current?.focus()
+    if (!selected || !focusSelection.current) return
+    focusSelection.current = false
+    record.current?.focus()
   }, [selected])
 
   return <>
-    <form className={`${ui.panel} ${styles.filters}`} aria-label="Filtros de ranchos" onSubmit={(event) => {
+    <form className={`${ui.panel} ${styles.filters} ${styles.connectedFilters}`} aria-label="Filtros de ranchos" onSubmit={(event) => {
       event.preventDefault()
       const nameFilter = name.trim()
       if ([...nameFilter].length === 1) {
@@ -110,36 +115,45 @@ function SharedRanches({ associationId, canReadRequests, canReadArchive }: {
       setRevision((current) => current + 1)
     }} />
     {resource.result && <>
-      <div className={styles.sharedTable}>
-        <RanchTable label="Ranchos afiliados" columns={['Rancho', 'Ubicación', 'UPP', 'Estado de afiliación', 'Acción']}
-          rows={ranches.map((ranch) => ({
-            id: ranch.id,
-            cells: [
-              ranch.nombre,
-              location(ranch) || 'Sin ubicación registrada',
-              ranch.upp || 'Sin UPP registrada',
-              <span key="affiliation" className={styles.status} data-status={ranch.affiliation.status}>
-                {affiliationLabels[ranch.affiliation.status]}
-              </span>,
-              <button key="record" id={`shared-ranch-${ranch.id}`} type="button" className={ui.textAction}
-                aria-label={`Ver expediente de ${ranch.nombre}`} aria-expanded={selected?.id === ranch.id}
-                aria-controls={selected?.id === ranch.id ? 'shared-ranch-record' : undefined}
-                onClick={() => setSelectedId(ranch.id)}>Ver expediente</button>,
-            ],
-          }))} />
+      <div className={styles.tableHeading}>
+        <strong role="status">{count} {count === 1 ? 'rancho' : 'ranchos'}</strong>
+        <span>Solo información institucional compartida</span>
       </div>
-      <Pager pagination={resource.result.meta.pagination} onPage={(next) => {
+      <RanchTable label="Ranchos vinculados" columns={['Rancho', 'Municipio y estado', 'UPP', 'Estado de afiliación', 'Acción']}
+        rows={ranches.map((ranch) => ({
+          id: ranch.id,
+          cells: [
+            ranch.nombre,
+            [ranch.municipio, ranch.estado].filter(Boolean).join(', ') || 'Sin ubicación registrada',
+            ranch.upp || 'Sin UPP registrada',
+            <span key="affiliation" className={styles.status} data-status={ranch.affiliation.status}>
+              {affiliationLabels[ranch.affiliation.status]}
+            </span>,
+            <button key="record" id={`shared-ranch-${ranch.id}`} type="button" className={ui.textAction}
+              aria-label={`Ver expediente de ${ranch.nombre}`} aria-expanded={selected?.id === ranch.id}
+              aria-controls={selected ? 'shared-ranch-record' : undefined}
+              onClick={() => {
+                if (record.current) record.current.focus()
+                else focusSelection.current = true
+                setSelectedId(ranch.id)
+              }}>Ver expediente</button>,
+          ],
+        }))} />
+      <Pager pagination={resource.result.meta.pagination} showResultCount={false} onPage={(next) => {
         setSelectedId(undefined)
         setPage(next)
       }} />
     </>}
     {selected && (
       <section id="shared-ranch-record" ref={record} tabIndex={-1} className={styles.record} aria-labelledby="shared-ranch-title">
-        <h2 id="shared-ranch-title">Expediente del rancho</h2>
+        <div className={styles.recordHeading}>
+          <h2 id="shared-ranch-title">Expediente del rancho</h2>
+          <span>Consulta de solo lectura</span>
+        </div>
         <SharedRecord key={selected.id} ranch={selected} associationId={associationId} canReadArchive={canReadArchive} canReadRequests={canReadRequests}
           close={() => {
             document.getElementById(`shared-ranch-${selected.id}`)?.focus()
-            setSelectedId(undefined)
+            setSelectedId(null)
           }} />
       </section>
     )}
@@ -157,27 +171,40 @@ function SharedRecord({ ranch, associationId, canReadArchive, canReadRequests, c
   const canReadIndicators = membership?.permissions.includes('animal.read') === true
   const visibleTabs = recordTabs.filter((item) => (item !== 'Solicitudes' || canReadRequests) && (item !== 'Indicadores' || canReadIndicators))
   const activeTab = visibleTabs.includes(tab) ? tab : 'Resumen'
-  return <div className={`${ui.panel} ${styles.sharedRecord}`}>
-    <h2>{ranch.nombre}</h2>
-    <p>Consulta institucional de solo lectura.</p>
-    <div className={ui.tabs} role="group" aria-label="Secciones del expediente">
+  return <div className={`${ui.panel} ${recordStyles.record}`}>
+    <header className={recordStyles.heading}>
+      <div>
+        <h3>{ranch.nombre}</h3>
+        <p>{location(ranch) || 'Sin ubicación registrada'}</p>
+      </div>
+      <span className={styles.status} data-status={ranch.affiliation.status}>{affiliationLabels[ranch.affiliation.status]}</span>
+    </header>
+    <p className={recordStyles.note}>Información que el rancho comparte con la asociación activa.</p>
+    <div className={`${ui.tabs} ${recordStyles.tabs}`} role="group" aria-label="Secciones del expediente">
       {visibleTabs.map((item) =>
         <button key={item} type="button" aria-pressed={activeTab === item} onClick={() => setTab(item)}>{item}</button>)}
     </div>
-    {activeTab === 'Resumen' && <dl>
-      <div><dt>Ubicación</dt><dd>{[location(ranch), ranch.pais].filter(Boolean).join(', ') || 'Sin ubicación registrada'}</dd></div>
-      {ranch.ubicacion_descriptiva && <div><dt>Referencia de ubicación</dt><dd>{ranch.ubicacion_descriptiva}</dd></div>}
-      <div><dt>UPP</dt><dd>{ranch.upp || 'Sin UPP registrada'}</dd></div>
-      <div><dt>Zona horaria</dt><dd>{ranch.timezone}</dd></div>
-      <div><dt>Afiliación</dt><dd>{affiliationLabels[ranch.affiliation.status]}</dd></div>
-    </dl>}
-    {activeTab === 'Inventario' && <p>El inventario, la ficha individual y la genealogía requieren una consulta limitada a la asociación activa.</p>}
-    {activeTab === 'Nacimientos' && <p>Los nacimientos confirmados requieren una consulta limitada a la asociación activa.</p>}
-    {activeTab === 'Solicitudes' && <RanchRequests associationId={associationId} ranchId={ranch.id} />}
-    {activeTab === 'Indicadores' && <RanchIndicators inRecord ranch={{ id: ranch.id, name: ranch.nombre }}
-      scopePath={`/associations/${encodeURIComponent(associationId)}/ranches/${encodeURIComponent(ranch.id)}`} />}
-    {activeTab === 'Historial de afiliación' && <p>El historial de afiliación por rancho requiere una consulta limitada a la asociación activa.
-      {canReadArchive && <> <a href="#ranchos-afiliados/archivo">Consultar el archivo institucional</a>.</>}</p>}
+    <div className={recordStyles.content}>
+      {activeTab === 'Resumen' && <dl className={recordStyles.metadata}>
+        <div><dt>Ubicación</dt><dd>{[location(ranch), ranch.pais].filter(Boolean).join(', ') || 'Sin ubicación registrada'}</dd></div>
+        {ranch.ubicacion_descriptiva && <div><dt>Referencia de ubicación</dt><dd>{ranch.ubicacion_descriptiva}</dd></div>}
+        <div><dt>UPP</dt><dd>{ranch.upp || 'Sin UPP registrada'}</dd></div>
+        <div><dt>Zona horaria</dt><dd>{ranch.timezone}</dd></div>
+      </dl>}
+      {activeTab === 'Inventario' && <div>
+        <h4>Inventario compartido</h4>
+        <p className={recordStyles.note}>El inventario, la ficha individual y la genealogía requieren una consulta limitada a la asociación activa.</p>
+      </div>}
+      {activeTab === 'Nacimientos' && <div>
+        <h4>Nacimientos compartidos</h4>
+        <p className={recordStyles.note}>Los nacimientos confirmados requieren una consulta limitada a la asociación activa.</p>
+      </div>}
+      {activeTab === 'Solicitudes' && <RanchRequests associationId={associationId} ranchId={ranch.id} />}
+      {activeTab === 'Indicadores' && <RanchIndicators inRecord ranch={{ id: ranch.id, name: ranch.nombre }}
+        scopePath={`/associations/${encodeURIComponent(associationId)}/ranches/${encodeURIComponent(ranch.id)}`} />}
+      {activeTab === 'Historial de afiliación' && <p className={recordStyles.note}>El historial de afiliación por rancho requiere una consulta limitada a la asociación activa.
+        {canReadArchive && <> <a href="#ranchos-afiliados/archivo">Consultar el archivo institucional</a>.</>}</p>}
+    </div>
     <button type="button" className={ui.textAction} onClick={close}>Cerrar expediente</button>
   </div>
 }

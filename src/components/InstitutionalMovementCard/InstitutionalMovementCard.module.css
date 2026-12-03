@@ -20,6 +20,25 @@
   min-width: 0;
 }
 
+.heading {
+  position: relative;
+  padding-inline-start: 2.65rem;
+}
+
+.heading::before {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: .35rem;
+  background: #eaf0e7;
+  color: var(--green);
+  content: '✓' / '';
+  font-size: .85rem;
+}
+
 .heading h3 {
   margin: 0 0 .25rem;
   font-size: .9375rem;
@@ -75,7 +94,7 @@
 }
 
 .actions {
-  inline-size: var(--history-action-width);
+  inline-size: min(100%, var(--history-action-width));
 }
 
 .actions a,

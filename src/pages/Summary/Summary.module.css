@@ -13,7 +13,20 @@
   gap: clamp(1rem, 1.8vw, 1.5rem);
 }
 
-@container (min-width: 70rem) {
+.activityControls {
+  display: grid;
+  gap: .65rem;
+  margin-top: .75rem;
+  font-size: .8125rem;
+}
+
+.activityControls label {
+  display: grid;
+  gap: .25rem;
+  color: var(--muted);
+}
+
+@container (min-width: 58rem) {
   .summaryGrid {
     grid-template-columns: minmax(0, 1fr) clamp(16rem, 23%, 19rem);
   }

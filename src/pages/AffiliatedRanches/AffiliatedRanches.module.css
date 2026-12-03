@@ -78,27 +78,31 @@
   color: var(--green);
 }
 
-.sharedTable {
-  margin-top: 1.15rem;
-}
-
-.sharedRecord {
-  margin-top: 1.5rem;
-  padding: 1rem;
-}
-
-.sharedRecord dl {
-  display: grid;
+.connectedFilters {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 1rem;
 }
 
-.sharedRecord dt {
+@container (min-width: 40rem) {
+  .connectedFilters {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  }
+}
+
+.recordHeading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .4rem 1rem;
+  margin-bottom: .8rem;
+}
+
+.recordHeading h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.recordHeading span {
   color: var(--muted);
   font-size: .8125rem;
-}
-
-.sharedRecord dd {
-  margin: .25rem 0 0;
-  overflow-wrap: anywhere;
 }
