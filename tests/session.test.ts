@@ -89,6 +89,41 @@ test('StrictMode startup coalesces refresh and does not extend user activity', a
   assert.equal(calls.filter((call) => call.path === '/auth/refresh/').length, 1)
   assert.equal(saved.get('session-a'), 10_000_000)
 })
+test('demo link checks for an existing session and exchanges a guest code once with CSRF', async () => {
+  const { client, calls, saved, intercept } = setup()
+  const code = 'a'.repeat(43)
+  intercept(async (path) => {
+    if (path === '/auth/refresh/') return new Response(null, { status: 401 })
+    if (path === '/auth/demo-access/') return ok({ access_token: 'demo-token', session_id: 'demo-session', expires_in: 120, user })
+    return ok(user)
+  })
+  await Promise.all([client.restore(code), client.restore()])
+  assert.equal(client.getSnapshot().phase, 'authenticated')
+  assert.deepEqual(calls.map(({ path }) => path), ['/auth/refresh/', '/auth/demo-access/', '/auth/me/'])
+  assert.deepEqual(JSON.parse(String(calls[1].init?.body)), { code, device_id: '4469070e-60b7-414e-a036-dcd9eb6feafe' })
+  assert.equal(new Headers(calls[1].init?.headers).get('X-CSRFToken'), 'csrf-cookie')
+  assert.equal(calls[1].init?.credentials, 'same-origin')
+  assert.equal(new Headers(calls[2].init?.headers).get('Authorization'), 'Bearer demo-token')
+  assert.deepEqual([...saved.keys()], ['demo-session'])
+})
+test('demo link preserves a session restored from cookies', async () => {
+  const { client, calls, saved } = setup()
+  saved.set('session-a', 10_000_000)
+  await client.restore('a'.repeat(43))
+  assert.equal(client.getSnapshot().phase, 'authenticated')
+  assert.deepEqual(calls.map(({ path }) => path), ['/auth/refresh/', '/auth/me/'])
+})
+test('demo link returns to login with a notice when malformed or rejected', async () => {
+  for (const code of ['bad-format', 'a'.repeat(43)]) {
+    const { client, calls, intercept } = setup()
+    intercept(async () => new Response(null, { status: 401 }))
+    await client.restore(code)
+    const session = client.getSnapshot()
+    assert.equal(session.phase, 'guest')
+    assert.match(session.notice || '', /enlace vigente/)
+    assert.equal(calls.filter(({ path }) => path === '/auth/demo-access/').length, code.length === 43 ? 1 : 0)
+  }
+})
 test('restoring a session without a known activity deadline locks it', async () => {
   const { client } = setup()
   await client.restore()

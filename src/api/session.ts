@@ -146,12 +146,15 @@ export class SessionClient {
     this.adopt({ ...tokens, user: profile.data }, true)
     this.runtime.notify({ type: 'login', sessionId: this.sessionId })
   }
+  private async adoptRefresh(tokens: SessionTokens, epoch: number) {
+    const profile = await this.send<OwnUser>('/auth/me/', {}, tokens.access_token)
+    if (epoch !== this.epoch) throw new ApiError(401, 'La sesión cambió. Vuelve a intentar.')
+    this.adopt({ ...tokens, user: profile.data }, false)
+  }
   private async refreshInside() {
     const epoch = this.epoch
-    const result = await this.send<SessionTokens>('/auth/refresh/', { method: 'POST', body: {} })
-    const profile = await this.send<OwnUser>('/auth/me/', {}, result.data.access_token)
-    if (epoch !== this.epoch) throw new ApiError(401, 'La sesión cambió. Vuelve a intentar.')
-    this.adopt({ ...result.data, user: profile.data }, false)
+    const response = await this.send<SessionTokens>('/auth/refresh/', { method: 'POST', body: {} })
+    await this.adoptRefresh(response.data, epoch)
   }
   private refresh() {
     if (this.accessToken && this.expiresAt - this.runtime.now() > 30_000) return Promise.resolve()
@@ -168,10 +171,33 @@ export class SessionClient {
     }
     return this.refreshing
   }
-  restore() {
+  restore(demoCode?: string) {
     if (!this.startup) {
       const epoch = this.epoch
-      this.startup = this.refresh().catch((error: unknown) => {
+      if (demoCode !== undefined) {
+        this.startup = this.runtime.lock(async () => {
+          if (epoch !== this.epoch || this.state.phase !== 'loading') return
+          let existing: SessionTokens | undefined
+          try {
+            const response = await this.send<SessionTokens>('/auth/refresh/', { method: 'POST', body: {} })
+            existing = response.data
+          } catch (error) {
+            if (!(error instanceof ApiError) || error.status !== 401) throw error
+          }
+          if (existing) {
+            await this.adoptRefresh(existing, epoch)
+            return
+          }
+          if (epoch !== this.epoch || this.state.phase !== 'loading') return
+          if (!/^[A-Za-z0-9_-]{43}$/.test(demoCode)) throw new ApiError(400, 'El enlace de demostración no es válido.')
+          const tokens = await this.sendSecurity<SessionTokens>('/auth/demo-access/', {
+            code: demoCode, device_id: this.runtime.deviceId(),
+          }, 200)
+          await this.finishLogin(tokens, epoch)
+        }).catch(() => {
+          if (epoch === this.epoch && this.state.phase === 'loading') this.clear('No se pudo abrir la demostración. Usa un enlace vigente o inicia sesión.')
+        })
+      } else this.startup = this.refresh().catch((error: unknown) => {
         if (epoch === this.epoch || this.state.phase === 'guest') this.clear(error instanceof ApiError && error.status === 401 ? undefined : 'No se pudo comprobar una sesión anterior. Puedes intentar iniciar sesión.')
       })
     }

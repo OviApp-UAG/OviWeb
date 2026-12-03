@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { apiSession } from './browserSession'
+import { apiSession, restoreBrowserSession } from './browserSession'
 
 export function useSession() {
   return useSyncExternalStore(apiSession.subscribe, apiSession.getSnapshot)
@@ -7,7 +7,7 @@ export function useSession() {
 
 export function useSessionLifecycle() {
   useEffect(() => {
-    void apiSession.restore()
+    void restoreBrowserSession()
     const activity = (event: Event) => { if (event.isTrusted) void apiSession.userActivity() }
     const check = () => apiSession.tick()
     document.addEventListener('pointerdown', activity, { passive: true })

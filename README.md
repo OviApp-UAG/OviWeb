@@ -15,6 +15,8 @@ La demo usa `CONTACT_VERIFICATION_REQUIRED=true` en OviAPI. Se mantiene el regis
 
 En una base exclusiva de demo habilitada en OviAPI, **Mi cuenta → Perfil → Verificar correo** aparece en las cuentas con un correo sin verificar. Un clic guarda la verificación en OviAPI y recarga el perfil. Si el entorno también habilita la verificación de teléfono de demo, **Mi cuenta → Invitaciones recibidas → Verifica tu teléfono** verifica el número declarado y actualiza la bandeja de invitaciones. [Configuración de OviAPI](../OviAPI/README.md)
 
+El enlace temporal del QR de la demostración tiene el formato `https://<portal>/#demo=<código>`. OviWeb retira el fragmento de la URL al abrirlo y canjea el código con OviAPI. Un navegador con una sesión activa conserva esa sesión. [Configuración del acceso de demo en OviAPI](../OviAPI/README.md)
+
 Ranchos afiliados y Solicitudes usan la asociación activa seleccionada entre las membresías de `/auth/me/`. El expediente muestra únicamente los datos compartidos devueltos para esa asociación. En Solicitudes se pueden consultar las altas y bajas de afiliación y, con los permisos correspondientes, aprobar o rechazar altas y confirmar bajas.
 
 Las pestañas Correcciones, Partos y Posibles duplicados usan la asociación activa. Las resoluciones autorizadas requieren motivo y se validan con la versión revisada y la afiliación vigente en OviAPI. Si la lectura institucional carece de la evidencia o del registro comparable que exige la revisión, la interfaz muestra la limitación.

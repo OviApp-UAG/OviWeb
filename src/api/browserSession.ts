@@ -2,6 +2,23 @@ import { API_VERSION_URL, CSRF_BOOTSTRAP_URL } from '../config.ts'
 import { ApiError, SessionClient } from './session.ts'
 import { sameOriginUrl } from './sameOrigin.ts'
 
+function consumeDemoLink() {
+  const { hash, href } = window.location
+  if (!hash.startsWith('#demo=')) return undefined
+  const cleanUrl = new URL(href)
+  cleanUrl.hash = ''
+  try {
+    window.history.replaceState(window.history.state, '', cleanUrl.href)
+  } catch {
+    window.location.replace(cleanUrl.href)
+    return undefined
+  }
+  return hash.slice('#demo='.length)
+}
+
+// Scrub the fragment before React reads the navigation state.
+let demoCode = consumeDemoLink()
+
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('oviweb-session') : undefined
 const sameOrigin = (value: string) => sameOriginUrl(value, window.location.origin)
 function cookie(name: string) {
@@ -45,3 +62,9 @@ export const apiSession = new SessionClient(API_VERSION_URL, {
   notify: (event) => channel?.postMessage(event),
 })
 channel?.addEventListener('message', (event: MessageEvent) => { if (event.data && typeof event.data.type === 'string') apiSession.receive(event.data) })
+
+export function restoreBrowserSession() {
+  const code = demoCode
+  demoCode = undefined
+  return apiSession.restore(code)
+}
